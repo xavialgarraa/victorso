@@ -125,7 +125,7 @@ export async function getDoc<T extends Record<string, unknown>>(
   collection: string,
   id: string,
 ): Promise<T | null> {
-  const response = await firestoreFetch(env, `/${collection}/${id}`);
+  const response = await firestoreFetch(env, `/${collection}/${encodeURIComponent(id)}`);
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`Firestore: no se pudo leer "${collection}/${id}" (${response.status}).`);
@@ -134,14 +134,18 @@ export async function getDoc<T extends Record<string, unknown>>(
   return fromFirestoreFields(data.fields ?? {}) as T;
 }
 
-/** Crea o sobrescribe un documento entero (id fijo, elegido por nosotros). */
+/** Crea o sobrescribe un documento entero (id fijo, elegido por nosotros).
+ * El id se codifica para la URL — algunos ids no son simples (p.ej. el gid
+ * de Shopify "gid://shopify/Product/123" lleva ":" y "/", que si no se
+ * codifican rompen la ruta REST de Firestore en varios segmentos y dan
+ * 400 en vez de guardar). */
 export async function setDoc(
   env: Env,
   collection: string,
   id: string,
   data: Record<string, unknown>,
 ): Promise<void> {
-  const response = await firestoreFetch(env, `/${collection}/${id}`, {
+  const response = await firestoreFetch(env, `/${collection}/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify({fields: toFirestoreFields(data)}),
   });
@@ -170,7 +174,7 @@ export async function addDoc(
 }
 
 export async function deleteDoc(env: Env, collection: string, id: string): Promise<void> {
-  const response = await firestoreFetch(env, `/${collection}/${id}`, {method: 'DELETE'});
+  const response = await firestoreFetch(env, `/${collection}/${encodeURIComponent(id)}`, {method: 'DELETE'});
   if (!response.ok && response.status !== 404) {
     throw new Error(`Firestore: no se pudo borrar "${collection}/${id}" (${response.status}).`);
   }
