@@ -7,6 +7,7 @@ import {
 } from '~/lib/connectors/distributorCategories.server';
 import {getAIProductDescription} from '~/lib/connectors/productDescriptionAI.server';
 import {normalizeVendorName} from '~/lib/brands';
+import {buildProductDescriptionHtml} from '~/lib/productDescriptionTemplate';
 import {
   applyStockChanges,
   createShopifyProduct,
@@ -115,12 +116,13 @@ export type ApplyDistributorCreationsResult = {
   errors: Array<{name: string; message: string}>;
 };
 
+// Solo se usa en el caso límite de que la IA no esté disponible (sin
+// ANTHROPIC_API_KEY) Y el distribuidor no mande ninguna descripción propia
+// — getAIProductDescription ya cubre el resto de casos envolviendo con la
+// misma plantilla (ver productDescriptionTemplate.ts), así que este
+// también la usa en vez de un <p> suelto.
 function descriptionToHtml(description: string): string {
-  const escaped = description
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  return `<p>${escaped}</p>`;
+  return buildProductDescriptionHtml({intro: description, features: [], specs: [], videos: []});
 }
 
 /** Crea en Shopify hasta DISTRIBUTOR_CREATE_BATCH_SIZE productos de la

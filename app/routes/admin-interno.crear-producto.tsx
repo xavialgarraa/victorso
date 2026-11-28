@@ -10,6 +10,7 @@ import {
   getPrimaryLocationId,
 } from '~/lib/shopifyProducts.server';
 import {uploadImageToShopify} from '~/lib/shopifyFiles.server';
+import {getAIProductDescription} from '~/lib/connectors/productDescriptionAI.server';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Crear producto — Panel interno'}];
@@ -25,18 +26,6 @@ type ActionResult =
   | {intent: 'lookup-stelorder'; ok: false; error: string}
   | {intent: 'create-product'; ok: true; productId: string; title: string}
   | {intent: 'create-product'; ok: false; error: string};
-
-function toBodyHtml(desc: string): string {
-  if (!desc.trim()) return '';
-  if (/<[a-z][\s\S]*>/i.test(desc)) return desc.trim();
-  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return desc
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`)
-    .join('\n');
-}
 
 export async function action({request, context}: Route.ActionArgs) {
   const {headers} = await requireAdminUser(request, context.env);
@@ -75,11 +64,25 @@ export async function action({request, context}: Route.ActionArgs) {
       const barcode = String(formData.get('barcode') || '').trim();
       const price = Number(String(formData.get('price') || '0').replace(',', '.'));
       const stock = Math.max(0, Math.round(Number(formData.get('stock') || '0')));
-      const descriptionHtml = toBodyHtml(String(formData.get('description') || ''));
+      const rawDescription = String(formData.get('description') || '').trim();
 
       if (!title) throw new Error('Falta el título.');
       if (!sku) throw new Error('Falta el SKU (referencia StelOrder).');
       if (!Number.isFinite(price) || price < 0.01) throw new Error('El precio no es válido.');
+
+      // Igual que los productos que se crean desde StelOrder o un
+      // distribuidor: nunca se guarda el texto tal cual (venga de StelOrder
+      // o escrito a mano aquí) — pasa por la misma IA, que lo pule/traduce
+      // y lo envuelve con la plantilla acordada (ver
+      // productDescriptionTemplate.ts), para que todos los productos
+      // nuevos salgan con el mismo formato sin depender de que alguien se
+      // acuerde de usar el formulario de /admin-interno/descripcion.
+      const {html: descriptionHtml} = await getAIProductDescription(context.env, sku, {
+        title,
+        vendor,
+        category: productType,
+        originalText: rawDescription || null,
+      });
 
       const stelorderImages = formData.getAll('stelorderImages').map(String).filter(Boolean);
       const uploadedFiles = formData.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);

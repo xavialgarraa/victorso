@@ -1,4 +1,5 @@
 import {getDoc, setDoc} from '~/lib/firestore.server';
+import {buildProductDescriptionHtml} from '~/lib/productDescriptionTemplate';
 
 /**
  * Versión genérica de la IA de descripciones que antes solo usaba StelOrder
@@ -21,6 +22,17 @@ type DescriptionDoc = {description: string; basedOnOriginal: boolean; generatedA
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Envuelve el texto (de la IA o, a falta de ella, el original tal cual) con
+// la misma plantilla que usa admin-interno/descripcion.tsx (ver
+// productDescriptionTemplate.ts) — antes esto devolvía un <p> suelto, que
+// es justo lo que no queríamos: una descripción sin la cabecera clara, sin
+// el estilo de la web (color/tipografía por CSS var) y que
+// parseProductDescriptionHtml no reconoce como "ya hecha con la plantilla"
+// si luego se quiere editar a mano.
+function wrapAsTemplate(text: string): string {
+  return buildProductDescriptionHtml({intro: text, features: [], specs: [], videos: []});
 }
 
 async function generateWithAI(
@@ -78,11 +90,11 @@ export async function getAIProductDescription(
   const hasOriginal = Boolean(cleanOriginal);
 
   const cached = await getDoc<DescriptionDoc>(env, COLLECTION, cacheKey);
-  if (cached) return {html: `<p>${cached.description}</p>`, basedOnOriginal: cached.basedOnOriginal};
+  if (cached) return {html: wrapAsTemplate(cached.description), basedOnOriginal: cached.basedOnOriginal};
 
   if (!env.ANTHROPIC_API_KEY) {
     // Sin IA disponible: mejor el original tal cual (si hay) que nada.
-    return {html: cleanOriginal ? `<p>${cleanOriginal}</p>` : '', basedOnOriginal: hasOriginal};
+    return {html: cleanOriginal ? wrapAsTemplate(cleanOriginal) : '', basedOnOriginal: hasOriginal};
   }
 
   let description: string;
@@ -90,7 +102,7 @@ export async function getAIProductDescription(
     description = await generateWithAI(env.ANTHROPIC_API_KEY, title, vendor, category, cleanOriginal);
   } catch (error) {
     console.error('[productDescriptionAI]', cacheKey, error);
-    return {html: cleanOriginal ? `<p>${cleanOriginal}</p>` : '', basedOnOriginal: hasOriginal};
+    return {html: cleanOriginal ? wrapAsTemplate(cleanOriginal) : '', basedOnOriginal: hasOriginal};
   }
 
   await setDoc(env, COLLECTION, cacheKey, {
@@ -99,5 +111,5 @@ export async function getAIProductDescription(
     generatedAt: new Date().toISOString(),
   } satisfies DescriptionDoc);
 
-  return {html: `<p>${description}</p>`, basedOnOriginal: hasOriginal};
+  return {html: wrapAsTemplate(description), basedOnOriginal: hasOriginal};
 }

@@ -13,3 +13,22 @@ export function looksLikeMissingDescription(descriptionHtml: string): boolean {
   const text = stripHtml(descriptionHtml || '');
   return text.length < 25;
 }
+
+/** Si la descripción está hecha con nuestra plantilla (ver
+ * productDescriptionTemplate.ts, reconocible por la clase "ps-wrap") — la
+ * genere quien la genere: a mano desde admin-interno/descripcion.tsx, o
+ * automáticamente desde la IA (ver productDescriptionAI.server.ts /
+ * stelorderDescriptions.server.ts, que ahora envuelven su texto con la
+ * misma plantilla en vez de un <p> suelto). */
+export function looksLikeTemplatedDescription(descriptionHtml: string): boolean {
+  return (descriptionHtml || '').includes('class="ps-wrap"');
+}
+
+/** Tiene contenido real, pero no está hecho con nuestra plantilla — el caso
+ * típico es un párrafo suelto pegado tal cual del proveedor/ERP, o escrito
+ * a mano sin pasar por el formulario. Distinto de "sin descripción": aquí
+ * SÍ hay texto que conservar (como base para la IA), solo falta darle el
+ * formato acordado. */
+export function looksLikeUnstructuredDescription(descriptionHtml: string): boolean {
+  return !looksLikeMissingDescription(descriptionHtml) && !looksLikeTemplatedDescription(descriptionHtml);
+}

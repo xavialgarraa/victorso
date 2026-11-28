@@ -1,6 +1,7 @@
 import {getDoc, setDoc} from '~/lib/firestore.server';
 import type {StelOrderProduct} from '~/lib/connectors/stelorder.server';
 import type {StelOrderCategory} from '~/lib/connectors/stelorderCategories.server';
+import {buildProductDescriptionHtml} from '~/lib/productDescriptionTemplate';
 
 /**
  * Descripción de cada producto: SIEMPRE pasa por IA, en español (la tienda
@@ -19,6 +20,13 @@ type DescriptionDoc = {description: string; basedOnOriginal: boolean; generatedA
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Misma plantilla que el resto de la web (ver productDescriptionTemplate.ts)
+// — antes esto devolvía un <p> suelto, sin el estilo ni la clase "ps-wrap"
+// que identifica una descripción ya hecha con la plantilla acordada.
+function wrapAsTemplate(text: string): string {
+  return buildProductDescriptionHtml({intro: text, features: [], specs: [], videos: []});
 }
 
 async function generateWithAI(
@@ -75,12 +83,12 @@ export async function getStelOrderDescription(
   const hasOriginal = Boolean(originalText);
 
   const cached = await getDoc<DescriptionDoc>(env, COLLECTION, String(product.id));
-  if (cached) return {html: `<p>${cached.description}</p>`, basedOnOriginal: cached.basedOnOriginal};
+  if (cached) return {html: wrapAsTemplate(cached.description), basedOnOriginal: cached.basedOnOriginal};
 
   if (!env.ANTHROPIC_API_KEY) {
     // Sin IA disponible: mejor usar el original tal cual (si hay) que
     // dejar el producto sin descripción.
-    return {html: originalText ? `<p>${originalText}</p>` : '', basedOnOriginal: hasOriginal};
+    return {html: originalText ? wrapAsTemplate(originalText) : '', basedOnOriginal: hasOriginal};
   }
 
   let description: string;
@@ -88,7 +96,7 @@ export async function getStelOrderDescription(
     description = await generateWithAI(env.ANTHROPIC_API_KEY, product.name, vendor, category, originalText);
   } catch (error) {
     console.error('[stelorderDescriptions] generate', product.id, error);
-    return {html: originalText ? `<p>${originalText}</p>` : '', basedOnOriginal: hasOriginal};
+    return {html: originalText ? wrapAsTemplate(originalText) : '', basedOnOriginal: hasOriginal};
   }
 
   await setDoc(env, COLLECTION, String(product.id), {
@@ -97,5 +105,5 @@ export async function getStelOrderDescription(
     generatedAt: new Date().toISOString(),
   } satisfies DescriptionDoc);
 
-  return {html: `<p>${description}</p>`, basedOnOriginal: hasOriginal};
+  return {html: wrapAsTemplate(description), basedOnOriginal: hasOriginal};
 }

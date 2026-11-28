@@ -11,7 +11,7 @@ import {
   type DescriptionSpec,
 } from '~/lib/productDescriptionTemplate';
 import {getAIProductDescription} from '~/lib/connectors/productDescriptionAI.server';
-import {looksLikeMissingDescription} from '~/lib/productDescriptionGaps';
+import {looksLikeMissingDescription, looksLikeUnstructuredDescription} from '~/lib/productDescriptionGaps';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Descripción de producto — Panel interno'}];
@@ -97,6 +97,11 @@ export async function action({request, context}: Route.ActionArgs) {
     const titles = formData.getAll('productTitle').map(String);
     const vendors = formData.getAll('productVendor').map(String);
     const categories = formData.getAll('productCategory').map(String);
+    // Vacío para los que de verdad no tienen nada que conservar; el texto
+    // actual (sin plantilla) para los que solo hay que reformatear — ver
+    // looksLikeUnstructuredDescription. getAIProductDescription ya limpia
+    // el HTML por su cuenta antes de mandarlo a la IA.
+    const originals = formData.getAll('productOriginalDescription').map(String);
     const errors: string[] = [];
     let processed = 0;
     for (let i = 0; i < ids.length; i++) {
@@ -105,7 +110,7 @@ export async function action({request, context}: Route.ActionArgs) {
           title: titles[i] || '',
           vendor: vendors[i] || '',
           category: categories[i] || '',
-          originalText: null,
+          originalText: originals[i] || null,
         });
         if (!html) {
           errors.push(`${titles[i]}: la IA no está disponible (falta ANTHROPIC_API_KEY) o no devolvió texto.`);
@@ -193,6 +198,7 @@ export default function AdminDescripcion() {
   const navigation = useNavigation();
   const isBusy = navigation.state !== 'idle';
   const busyIntent = navigation.formData?.get('intent');
+  const busyBatchKind = navigation.formData?.get('batchKind');
   const saveResult = actionData?.intent === 'save' ? actionData : null;
   const backfillResult = actionData?.intent === 'backfill-ai' ? actionData : null;
   // "De verdad sin descripción" — vacíos o con un texto tan corto que es
@@ -201,6 +207,13 @@ export default function AdminDescripcion() {
   // formulario ni de la IA.
   const missingDescription = products.filter((p) => looksLikeMissingDescription(p.descriptionHtml));
   const nextBackfillBatch = missingDescription.slice(0, BACKFILL_BATCH_SIZE);
+  // "Tienen descripción, pero no con la plantilla acordada" — un párrafo
+  // suelto pegado del proveedor/ERP, o escrito a mano sin pasar por este
+  // formulario (ver looksLikeUnstructuredDescription). Aquí SÍ hay texto
+  // real que conservar, así que se manda a la IA como base para
+  // reescribir/traducir, nunca se inventa de cero.
+  const unstructuredDescription = products.filter((p) => looksLikeUnstructuredDescription(p.descriptionHtml));
+  const nextFormatBatch = unstructuredDescription.slice(0, BACKFILL_BATCH_SIZE);
 
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<PickerProduct | null>(null);
@@ -273,17 +286,19 @@ export default function AdminDescripcion() {
         ) : (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
+            <input type="hidden" name="batchKind" value="missing" />
             {nextBackfillBatch.map((p) => (
               <Fragment key={p.id}>
                 <input type="hidden" name="productId" value={p.id} />
                 <input type="hidden" name="productTitle" value={p.title} />
                 <input type="hidden" name="productVendor" value={p.vendor} />
                 <input type="hidden" name="productCategory" value={p.productType} />
+                <input type="hidden" name="productOriginalDescription" value="" />
               </Fragment>
             ))}
             <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
-              {isBusy && busyIntent === 'backfill-ai' && <span className="admin-spinner" aria-hidden="true" />}
-              {isBusy && busyIntent === 'backfill-ai'
+              {isBusy && busyBatchKind === 'missing' && <span className="admin-spinner" aria-hidden="true" />}
+              {isBusy && busyBatchKind === 'missing'
                 ? 'Generando…'
                 : `Generar con IA para ${nextBackfillBatch.length} de ${missingDescription.length}`}
             </button>
@@ -301,6 +316,47 @@ export default function AdminDescripcion() {
           ) : (
             <p className="admin-msg--error" style={{marginTop: 12}}>{backfillResult.error}</p>
           )
+        )}
+      </div>
+
+      <div className="admin-card">
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10}}>
+          <div>
+            <strong>Arreglar formato</strong>
+            <p className="admin-hint" style={{marginTop: 4, maxWidth: 560}}>
+              Productos con descripción de verdad, pero que no está hecha con esta plantilla — un párrafo suelto
+              pegado tal cual del proveedor/ERP, o escrito a mano sin pasar por aquí. La IA la usa como base (la
+              traduce/pule, sin inventar ni quitar datos técnicos) y la envuelve con el mismo formato de la web. Los
+              productos nuevos de aquí en adelante ya se crean bien — esto es solo para ponerse al día.
+            </p>
+          </div>
+          {unstructuredDescription.length > 0 && (
+            <span className="admin-badge admin-badge--dry">{unstructuredDescription.length} sin el formato</span>
+          )}
+        </div>
+
+        {unstructuredDescription.length === 0 ? (
+          <p className="admin-hint" style={{marginTop: 12}}>Todo al día — ningún producto con el formato antiguo.</p>
+        ) : (
+          <Form method="post" style={{marginTop: 14}}>
+            <input type="hidden" name="intent" value="backfill-ai" />
+            <input type="hidden" name="batchKind" value="format" />
+            {nextFormatBatch.map((p) => (
+              <Fragment key={p.id}>
+                <input type="hidden" name="productId" value={p.id} />
+                <input type="hidden" name="productTitle" value={p.title} />
+                <input type="hidden" name="productVendor" value={p.vendor} />
+                <input type="hidden" name="productCategory" value={p.productType} />
+                <input type="hidden" name="productOriginalDescription" value={p.descriptionHtml} />
+              </Fragment>
+            ))}
+            <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+              {isBusy && busyBatchKind === 'format' && <span className="admin-spinner" aria-hidden="true" />}
+              {isBusy && busyBatchKind === 'format'
+                ? 'Arreglando…'
+                : `Arreglar formato para ${nextFormatBatch.length} de ${unstructuredDescription.length}`}
+            </button>
+          </Form>
         )}
       </div>
 
