@@ -32,3 +32,13 @@ export function looksLikeTemplatedDescription(descriptionHtml: string): boolean 
 export function looksLikeUnstructuredDescription(descriptionHtml: string): boolean {
   return !looksLikeMissingDescription(descriptionHtml) && !looksLikeTemplatedDescription(descriptionHtml);
 }
+
+/** Ya está hecha con la plantilla, pero solo tiene la introducción — sin
+ * ninguna característica destacada ni tabla de especificaciones (el "diseño"
+ * de verdad: bullets con icono, tabla de specs). Pasaba con las primeras
+ * versiones de la IA, que solo generaban un párrafo y lo envolvían con la
+ * plantilla, sin sacar características/specs del texto original. */
+export function looksLikeIntroOnlyTemplate(descriptionHtml: string): boolean {
+  const html = descriptionHtml || '';
+  return looksLikeTemplatedDescription(html) && !html.includes('class="ps-feature"') && !html.includes('class="ps-specs"');
+}

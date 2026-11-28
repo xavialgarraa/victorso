@@ -11,7 +11,11 @@ import {
   type DescriptionSpec,
 } from '~/lib/productDescriptionTemplate';
 import {getAIProductDescription} from '~/lib/connectors/productDescriptionAI.server';
-import {looksLikeMissingDescription, looksLikeUnstructuredDescription} from '~/lib/productDescriptionGaps';
+import {
+  looksLikeIntroOnlyTemplate,
+  looksLikeMissingDescription,
+  looksLikeUnstructuredDescription,
+} from '~/lib/productDescriptionGaps';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Descripción de producto — Panel interno'}];
@@ -214,6 +218,13 @@ export default function AdminDescripcion() {
   // reescribir/traducir, nunca se inventa de cero.
   const unstructuredDescription = products.filter((p) => looksLikeUnstructuredDescription(p.descriptionHtml));
   const nextFormatBatch = unstructuredDescription.slice(0, BACKFILL_BATCH_SIZE);
+  // Ya tienen la plantilla, pero de cuando la IA solo generaba un párrafo
+  // (sin características ni specs) — ver looksLikeIntroOnlyTemplate. Se
+  // reprocesan igual que "Arreglar formato": el texto actual (ya reescrito,
+  // de normal bueno) como base, pidiendo esta vez que también saque
+  // características y specs.
+  const introOnlyDescription = products.filter((p) => looksLikeIntroOnlyTemplate(p.descriptionHtml));
+  const nextEnrichBatch = introOnlyDescription.slice(0, BACKFILL_BATCH_SIZE);
 
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<PickerProduct | null>(null);
@@ -355,6 +366,47 @@ export default function AdminDescripcion() {
               {isBusy && busyBatchKind === 'format'
                 ? 'Arreglando…'
                 : `Arreglar formato para ${nextFormatBatch.length} de ${unstructuredDescription.length}`}
+            </button>
+          </Form>
+        )}
+      </div>
+
+      <div className="admin-card">
+        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10}}>
+          <div>
+            <strong>Completar con características y specs</strong>
+            <p className="admin-hint" style={{marginTop: 4, maxWidth: 560}}>
+              Ya tienen la plantilla, pero de cuando la IA solo generaba un párrafo de introducción — sin la lista de
+              características ni la tabla de especificaciones técnicas, que es lo que de verdad se nota como "el
+              diseño". Se manda el texto actual a la IA para que separe lo que ya hay en introducción + características
+              + specs, sin inventar datos nuevos.
+            </p>
+          </div>
+          {introOnlyDescription.length > 0 && (
+            <span className="admin-badge admin-badge--dry">{introOnlyDescription.length} solo con intro</span>
+          )}
+        </div>
+
+        {introOnlyDescription.length === 0 ? (
+          <p className="admin-hint" style={{marginTop: 12}}>Todo al día — ninguna descripción se queda solo en la intro.</p>
+        ) : (
+          <Form method="post" style={{marginTop: 14}}>
+            <input type="hidden" name="intent" value="backfill-ai" />
+            <input type="hidden" name="batchKind" value="enrich" />
+            {nextEnrichBatch.map((p) => (
+              <Fragment key={p.id}>
+                <input type="hidden" name="productId" value={p.id} />
+                <input type="hidden" name="productTitle" value={p.title} />
+                <input type="hidden" name="productVendor" value={p.vendor} />
+                <input type="hidden" name="productCategory" value={p.productType} />
+                <input type="hidden" name="productOriginalDescription" value={p.descriptionHtml} />
+              </Fragment>
+            ))}
+            <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+              {isBusy && busyBatchKind === 'enrich' && <span className="admin-spinner" aria-hidden="true" />}
+              {isBusy && busyBatchKind === 'enrich'
+                ? 'Completando…'
+                : `Completar ${nextEnrichBatch.length} de ${introOnlyDescription.length}`}
             </button>
           </Form>
         )}
