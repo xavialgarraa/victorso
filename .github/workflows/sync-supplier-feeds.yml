@@ -2,8 +2,18 @@ name: Sincronizar feeds FTP de distribuidores
 
 on:
   schedule:
-    # 03:00 UTC = 04:00/05:00 hora de España según horario de verano/invierno
-    - cron: '0 3 * * *'
+    # 03:17 UTC = ~04:17/05:17 hora de España según horario de verano/invierno.
+    # El minuto "17" es a propósito, no un capricho: GitHub no garantiza que
+    # un "schedule" se dispare justo a su hora — lo avisan ellos mismos — y
+    # las horas en punto (minuto 0, 15, 30, 45) son las más saturadas porque
+    # las usa casi todo el mundo. Comprobado en este repo: con minuto 0, las
+    # ejecuciones de verdad se creaban hacia las 11-13:30 UTC, no a las 03:00
+    # — varias horas tarde, de forma repetida. Un minuto "raro" como este no
+    # elimina el retraso del todo, pero sí lo reduce bastante al evitar la
+    # hora pico. Si se sigue retrasando mucho, verlo con
+    # "gh run list --workflow=sync-supplier-feeds.yml" (createdAt real vs
+    # la hora de este cron).
+    - cron: '17 3 * * *'
   workflow_dispatch: {}
 
 jobs:

@@ -1,5 +1,5 @@
-import {useState} from 'react';
-import {Form, data, useActionData, useFetcher, useLoaderData, useNavigation, useSearchParams} from 'react-router';
+import {Suspense, useState} from 'react';
+import {Await, Form, data, useActionData, useFetcher, useLoaderData, useNavigation, useSearchParams} from 'react-router';
 import type {Route} from './+types/admin-interno.distribuidores';
 import {requireAdminUser} from '~/lib/adminSession.server';
 import {AdminShell} from '~/components/admin/AdminShell';
@@ -89,7 +89,16 @@ export async function loader({request, context}: Route.LoaderArgs) {
   // de sus productos ya están de verdad en la tienda, reutilizando el
   // mismo catálogo de Shopify que ya se ha pedido para éste proveedor,
   // no una selección guardada que para Walkasse nunca se rellena.
-  const overviewSelection = await Promise.all(
+  //
+  // A propósito SIN "await": esto es lo único de toda la página que puede
+  // tardar de verdad (el feed de Walkasse en vivo, si su caché de 3
+  // minutos ha caducado) — antes, aunque solo fuera un numerito pequeño
+  // ("X marcados"), bloqueaba TODA la página durante esos ~10s, sin nada
+  // en pantalla que lo explicara. Ahora la página (pestañas, cuadrícula de
+  // productos, filtros) se manda y se ve al momento, y solo esos
+  // numeritos muestran "…" hasta que la promesa resuelve — ver
+  // <Suspense>/<Await> en el componente de abajo.
+  const overviewSelection = Promise.all(
     SUPPLIERS.map(async (s) => {
       if (s.mode === 'live') {
         if (s.id === supplierId) {
@@ -330,6 +339,28 @@ export async function action({request, context}: Route.ActionArgs) {
   }
 }
 
+// El único numerito que puede tardar de verdad (el feed de Walkasse en
+// vivo si su caché ha caducado, ver el loader) — con su propio
+// Suspense/Await no bloquea el resto de la pestaña mientras resuelve.
+function OverviewCount({
+  promise,
+  supplierId,
+}: {
+  promise: Promise<Array<{id: string; selectedCount: number}>>;
+  supplierId: string;
+}) {
+  return (
+    <Suspense fallback={<span className="dist-tab__meta">… marcados para la web</span>}>
+      <Await resolve={promise}>
+        {(list) => {
+          const count = list.find((o) => o.id === supplierId)?.selectedCount ?? 0;
+          return <span className="dist-tab__meta">{count} marcados para la web</span>;
+        }}
+      </Await>
+    </Suspense>
+  );
+}
+
 function ProductCard({
   product,
   checked,
@@ -493,7 +524,6 @@ export default function AdminDistribuidores() {
           const info = s.mode === 'ftp' ? ftpMetas.find((m) => m.id === s.id) : null;
           const meta = info?.meta ?? null;
           const lastRun = info?.history[0] ?? null;
-          const selectedForSupplier = overviewSelection.find((o) => o.id === s.id)?.selectedCount ?? 0;
           // Punto de estado: rojo si la última sincronización falló (lo
           // anota el propio script, ver sync-ftp-feeds.mjs), ámbar si
           // nunca ha sincronizado, verde si hay un catálogo al día —
@@ -522,7 +552,7 @@ export default function AdminDistribuidores() {
               ) : (
                 <span className="dist-tab__meta">Sin sincronizar</span>
               )}
-              <span className="dist-tab__meta">{selectedForSupplier} marcados para la web</span>
+              <OverviewCount promise={overviewSelection} supplierId={s.id} />
             </a>
           );
         })}
@@ -542,9 +572,11 @@ export default function AdminDistribuidores() {
           <div className="admin-card" style={{marginBottom: 18}}>
             <strong>Historial de sincronización — {SUPPLIERS.find((s) => s.id === supplierId)?.name}</strong>
             <p className="admin-hint" style={{marginTop: 4}}>
-              Una fila por cada vez que se ha ejecutado el proceso nocturno (sobre las 4-5h de España). "Altas" y
-              "bajas" son productos que han aparecido o desaparecido del feed del distribuidor; "precio"/"stock" son
-              cuántos productos ya existentes cambiaron de precio o de stock ese día.
+              Una fila por cada vez que se ha ejecutado el proceso nocturno — programado de madrugada, pero GitHub no
+              garantiza la hora exacta de estos avisos automáticos y a veces se retrasa hasta el mediodía, no es un
+              fallo nuestro. "Altas" y "bajas" son productos que han aparecido o desaparecido del feed del
+              distribuidor; "precio"/"stock" son cuántos productos ya existentes cambiaron de precio o de stock ese
+              día.
             </p>
             {activeInfo.history.length === 0 ? (
               <p className="admin-hint">Todavía no hay ninguna ejecución registrada para este distribuidor.</p>
