@@ -11,7 +11,8 @@ const ADMIN_ALERT_TO = 'xavieralgarraperez@gmail.com';
 const CONSTRUCTION_PREFIX = '[EN CONSTRUCCIÓN] ';
 
 /** Deja un correo listo en Firestore para que lo mande de verdad el runner
- * de GitHub Actions (scripts/send-emails/, cada pocos minutos) — Oxygen no
+ * de GitHub Actions (scripts/send-emails/, cada pocos minutos, remitente
+ * victorsodev@gmail.com — ver GMAIL_USER en send-emails.yml) — Oxygen no
  * puede abrir una conexión SMTP cruda (mismo motivo por el que el FTP de
  * distribuidores se sacó a scripts/supplier-feeds/), así que aquí solo se
  * encola. No es instantáneo: puede tardar hasta ~10 minutos en salir. */
