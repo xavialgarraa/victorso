@@ -714,12 +714,6 @@ export default function AdminDistribuidores() {
   return (
     <AdminShell user={user} wide>
       <h1>Distribuidores</h1>
-      <p className="admin-hint" style={{maxWidth: 680}}>
-        Marca qué productos de cada distribuidor quieres que existan en la web — solo esos se crean/actualizan, el
-        resto del catálogo se ignora. Zentralmedia y Midwich solo hablan FTP, así que su catálogo lo refresca un
-        proceso aparte cada noche; Walkasse se lee en vivo cada vez que entras aquí. El precio que ves aquí es el
-        del distribuidor, no el de Shopify — nunca se aplica solo, hace falta pulsar "Actualizar precio" más abajo.
-      </p>
 
       <div className="dist-tabs">
         {SUPPLIERS.map((s) => {
@@ -774,13 +768,6 @@ export default function AdminDistribuidores() {
         return (
           <div className="admin-card" style={{marginBottom: 18}}>
             <strong>Historial de sincronización — {SUPPLIERS.find((s) => s.id === supplierId)?.name}</strong>
-            <p className="admin-hint" style={{marginTop: 4}}>
-              Una fila por cada vez que se ha ejecutado el proceso nocturno — programado de madrugada, pero GitHub no
-              garantiza la hora exacta de estos avisos automáticos y a veces se retrasa hasta el mediodía, no es un
-              fallo nuestro. "Altas" y "bajas" son productos que han aparecido o desaparecido del feed del
-              distribuidor; "precio"/"stock" son cuántos productos ya existentes cambiaron de precio o de stock ese
-              día. Pulsa una fila para ver el detalle (solo disponible desde que se empezó a guardar).
-            </p>
             <DistributorHistoryTable history={activeInfo.history} />
           </div>
         );
@@ -788,11 +775,6 @@ export default function AdminDistribuidores() {
 
       <div className="admin-card" style={{marginBottom: 18}}>
         <strong>Historial de sincronización — StelOrder</strong>
-        <p className="admin-hint" style={{marginTop: 4}}>
-          StelOrder no es un distribuidor de los de esta página (no hay EANs que marcar a mano, va solo por el cron
-          diario) — se ve aquí también para no tener que ir a /admin-interno/historial por separado. Pulsa una fila
-          para ver el desglose completo.
-        </p>
         <SyncRunHistoryTable runs={stelOrderHistory} emptyMessage="Todavía no hay ninguna sincronización de StelOrder registrada." />
       </div>
 
@@ -869,13 +851,6 @@ export default function AdminDistribuidores() {
         <div>
           <strong>Crear/actualizar en Shopify</strong>
         </div>
-        <p className="admin-hint" style={{maxWidth: 640}}>
-          Compara los {selectedCount} productos marcados de este distribuidor contra el catálogo real de Shopify
-          (por EAN). Los que no existen se proponen para <strong>crear como borrador</strong> (hay que revisarlos y
-          publicarlos a mano en Shopify, no salen solos a la tienda); a los que ya existen se les compara stock y
-          precio por separado, y cada uno se actualiza con su propio botón. La categoría de cada producto nuevo la
-          decide la IA con las categorías reales de la web.
-        </p>
         <Form method="post">
           <input type="hidden" name="intent" value="compare" />
           <input type="hidden" name="supplierId" value={supplierId} />
