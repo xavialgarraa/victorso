@@ -269,31 +269,17 @@ export default function AdminDescripcion() {
   return (
     <AdminShell user={user} wide>
       <h1>Descripción de producto</h1>
-      <p style={{color: 'var(--text-muted)', fontSize: '.9rem', maxWidth: 640}}>
-        Rellena los campos y se genera automáticamente con el mismo diseño de la web (tipografía,
-        colores, modo claro/oscuro) — no hace falta escribir HTML a mano ni usa ninguna IA, siempre es la
-        misma plantilla. Al guardar, se sobrescribe la descripción actual del producto en Shopify.
-      </p>
 
       <div className="admin-card">
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10}}>
-          <div>
-            <strong>Rellenar huecos con IA</strong>
-            <p className="admin-hint" style={{marginTop: 4, maxWidth: 560}}>
-              Productos sin descripción de verdad (vacíos, o con un texto tan corto que es claramente un título
-              pegado sin más — esto pasa con los que se crean desde un distribuidor o StelOrder sin que nadie
-              escriba nada a mano). Esto nunca toca un producto que ya tenga contenido, lo escribiera quien lo
-              escribiera. Los productos nuevos de aquí en adelante ya se crean con esto aplicado solo — este
-              botón es solo para ponerse al día con los que ya existían.
-            </p>
-          </div>
+          <strong>Rellenar huecos con IA</strong>
           {missingDescription.length > 0 && (
             <span className="admin-badge admin-badge--dry">{missingDescription.length} sin descripción</span>
           )}
         </div>
 
         {missingDescription.length === 0 ? (
-          <p className="admin-hint" style={{marginTop: 12}}>Todo al día — ningún producto sin descripción.</p>
+          <p className="admin-hint" style={{marginTop: 12}}>Todo al día.</p>
         ) : (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
@@ -332,22 +318,14 @@ export default function AdminDescripcion() {
 
       <div className="admin-card">
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10}}>
-          <div>
-            <strong>Arreglar formato</strong>
-            <p className="admin-hint" style={{marginTop: 4, maxWidth: 560}}>
-              Productos con descripción de verdad, pero que no está hecha con esta plantilla — un párrafo suelto
-              pegado tal cual del proveedor/ERP, o escrito a mano sin pasar por aquí. La IA la usa como base (la
-              traduce/pule, sin inventar ni quitar datos técnicos) y la envuelve con el mismo formato de la web. Los
-              productos nuevos de aquí en adelante ya se crean bien — esto es solo para ponerse al día.
-            </p>
-          </div>
+          <strong>Arreglar formato</strong>
           {unstructuredDescription.length > 0 && (
             <span className="admin-badge admin-badge--dry">{unstructuredDescription.length} sin el formato</span>
           )}
         </div>
 
         {unstructuredDescription.length === 0 ? (
-          <p className="admin-hint" style={{marginTop: 12}}>Todo al día — ningún producto con el formato antiguo.</p>
+          <p className="admin-hint" style={{marginTop: 12}}>Todo al día.</p>
         ) : (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
@@ -373,22 +351,14 @@ export default function AdminDescripcion() {
 
       <div className="admin-card">
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10}}>
-          <div>
-            <strong>Completar con características y specs</strong>
-            <p className="admin-hint" style={{marginTop: 4, maxWidth: 560}}>
-              Ya tienen la plantilla, pero de cuando la IA solo generaba un párrafo de introducción — sin la lista de
-              características ni la tabla de especificaciones técnicas, que es lo que de verdad se nota como "el
-              diseño". Se manda el texto actual a la IA para que separe lo que ya hay en introducción + características
-              + specs, sin inventar datos nuevos.
-            </p>
-          </div>
+          <strong>Completar con características y specs</strong>
           {introOnlyDescription.length > 0 && (
             <span className="admin-badge admin-badge--dry">{introOnlyDescription.length} solo con intro</span>
           )}
         </div>
 
         {introOnlyDescription.length === 0 ? (
-          <p className="admin-hint" style={{marginTop: 12}}>Todo al día — ninguna descripción se queda solo en la intro.</p>
+          <p className="admin-hint" style={{marginTop: 12}}>Todo al día.</p>
         ) : (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
@@ -469,12 +439,7 @@ export default function AdminDescripcion() {
 
           {hadUnrecognizedDescription && selected && (
             <div style={{marginBottom: 14}}>
-              <p className="admin-hint">
-                Este producto ya tiene una descripción, pero no se generó con este formulario (viene de
-                otro sitio, como una IA externa o el ERP) — no se puede precargar sola en los campos de
-                abajo. Aquí tienes el texto tal cual está ahora, para que puedas copiar trozos a mano al
-                rellenar la plantilla. Si guardas aquí, la sustituye por completo.
-              </p>
+              <p className="admin-hint">No se pudo precargar — aquí tienes el texto actual para copiar a mano.</p>
               <details style={{marginTop: 8}}>
                 <summary style={{cursor: 'pointer', fontWeight: 600, fontSize: '.85rem'}}>
                   Ver descripción actual
@@ -499,9 +464,6 @@ export default function AdminDescripcion() {
           />
 
           <h2>3. Características destacadas</h2>
-          <p className="admin-hint" style={{marginTop: -4}}>
-            El icono es opcional — si lo dejas vacío sale un punto de acento en vez de un emoji.
-          </p>
           {features.map((f, i) => (
             <div key={i} style={{display: 'grid', gridTemplateColumns: '60px 1fr auto', gap: 8, marginBottom: 8}}>
               <input
