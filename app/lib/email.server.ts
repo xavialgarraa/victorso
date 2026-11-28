@@ -1,3 +1,37 @@
+import {addDoc} from '~/lib/firestore.server';
+
+const EMAIL_QUEUE_COLLECTION = 'pending_emails';
+// Mientras se prueba este sistema nuevo (envío real por Gmail en vez de
+// Resend — ver scripts/send-emails/), todos los avisos AL ADMIN van a la
+// cuenta personal de Xavi, no al buzón de info@victorso.com, y con este
+// prefijo en el asunto. Quitar ambas cosas cuando se confirme que todo
+// llega bien — buscar "CONSTRUCTION_PREFIX"/"ADMIN_ALERT_TO" en este
+// fichero, son las únicas dos líneas a tocar.
+const ADMIN_ALERT_TO = 'xavieralgarraperez@gmail.com';
+const CONSTRUCTION_PREFIX = '[EN CONSTRUCCIÓN] ';
+
+/** Deja un correo listo en Firestore para que lo mande de verdad el runner
+ * de GitHub Actions (scripts/send-emails/, cada pocos minutos) — Oxygen no
+ * puede abrir una conexión SMTP cruda (mismo motivo por el que el FTP de
+ * distribuidores se sacó a scripts/supplier-feeds/), así que aquí solo se
+ * encola. No es instantáneo: puede tardar hasta ~10 minutos en salir. */
+async function queueEmail(env: Env, {to, subject, html}: {to: string; subject: string; html: string}): Promise<void> {
+  await addDoc(env, EMAIL_QUEUE_COLLECTION, {to, subject, html, createdAt: new Date().toISOString()});
+}
+
+/** Igual que queueEmail, pero para avisos al propio admin (no al cliente)
+ * — ver ADMIN_ALERT_TO/CONSTRUCTION_PREFIX arriba. */
+async function queueAdminAlert(env: Env, {subject, html}: {subject: string; html: string}): Promise<void> {
+  await queueEmail(env, {to: ADMIN_ALERT_TO, subject: `${CONSTRUCTION_PREFIX}${subject}`, html});
+}
+
+/** Para avisos sueltos que no encajan en ninguna de las funciones de abajo
+ * (resúmenes, errores de infraestructura puntuales...) — mismo mecanismo,
+ * sin tener que añadir una función nueva cada vez. */
+export async function sendAdminAlertEmail(env: Env, {subject, html}: {subject: string; html: string}): Promise<void> {
+  await queueAdminAlert(env, {subject, html});
+}
+
 /** Envía el aviso de restock via Resend. Si RESEND_API_KEY no está
  * configurado todavía, se omite el envío real (queda registrado en
  * consola) sin romper el resto del flujo. */
@@ -52,38 +86,16 @@ export async function sendServiceRequestEmail(
   env: Env,
   {name, contact, type, message}: {name: string; contact: string; type: string; message: string},
 ): Promise<void> {
-  if (!env.RESEND_API_KEY) {
-    console.warn(`[solicitud] RESEND_API_KEY no configurado: se omite el aviso por email de ${name}.`);
-    return;
-  }
-
-  const from = env.RESEND_FROM_EMAIL || 'Victor So Professional <info@victorso.com>';
-  const to = env.SERVICE_REQUEST_TO_EMAIL || 'info@victorso.com';
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      reply_to: contact.includes('@') ? contact : undefined,
-      subject: `Nueva solicitud de presupuesto (${REQUEST_TYPE_LABEL[type] || type}) — ${name}`,
-      html: `
-        <p>Nueva solicitud desde la web:</p>
-        <p><strong>Nombre:</strong> ${name}</p>
-        <p><strong>Contacto:</strong> ${contact}</p>
-        <p><strong>Tipo:</strong> ${REQUEST_TYPE_LABEL[type] || type}</p>
-        <p><strong>Mensaje:</strong><br>${message.replace(/\n/g, '<br>')}</p>
-      `,
-    }),
+  await queueAdminAlert(env, {
+    subject: `Nueva solicitud de presupuesto (${REQUEST_TYPE_LABEL[type] || type}) — ${name}`,
+    html: `
+      <p>Nueva solicitud desde la web:</p>
+      <p><strong>Nombre:</strong> ${name}</p>
+      <p><strong>Contacto:</strong> ${contact}</p>
+      <p><strong>Tipo:</strong> ${REQUEST_TYPE_LABEL[type] || type}</p>
+      <p><strong>Mensaje:</strong><br>${message.replace(/\n/g, '<br>')}</p>
+    `,
   });
-
-  if (!response.ok) {
-    console.error(`[solicitud] Error enviando aviso por email:`, await response.text());
-  }
 }
 
 /** Confirmación al propio cliente de que su solicitud se ha recibido
@@ -134,36 +146,15 @@ export async function sendNewReviewPendingEmail(
     adminUrl: string;
   },
 ): Promise<void> {
-  if (!env.RESEND_API_KEY) {
-    console.warn(`[reseñas] RESEND_API_KEY no configurado: se omite el aviso de reseña nueva.`);
-    return;
-  }
-
-  const from = env.RESEND_FROM_EMAIL || 'Victor So Professional <info@victorso.com>';
-  const to = env.SERVICE_REQUEST_TO_EMAIL || 'info@victorso.com';
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      subject: `Nueva reseña pendiente de moderación — ${productTitle}`,
-      html: `
-        <p>Nueva reseña en <strong>${productTitle}</strong>:</p>
-        <p><strong>${name}</strong> — ${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</p>
-        <p>${comment.replace(/\n/g, '<br>')}</p>
-        <p><a href="${adminUrl}">Moderar reseñas</a></p>
-      `,
-    }),
+  await queueAdminAlert(env, {
+    subject: `Nueva reseña pendiente de moderación — ${productTitle}`,
+    html: `
+      <p>Nueva reseña en <strong>${productTitle}</strong>:</p>
+      <p><strong>${name}</strong> — ${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</p>
+      <p>${comment.replace(/\n/g, '<br>')}</p>
+      <p><a href="${adminUrl}">Moderar reseñas</a></p>
+    `,
   });
-
-  if (!response.ok) {
-    console.error(`[reseñas] Error enviando aviso de reseña nueva:`, await response.text());
-  }
 }
 
 /** Avisa al cliente que su reseña ya está publicada (solo si dejó email). */
@@ -207,35 +198,14 @@ export async function sendSyncFailureEmail(
   env: Env,
   {supplierName, error}: {supplierName: string; error: string},
 ): Promise<void> {
-  if (!env.RESEND_API_KEY) {
-    console.warn(`[sync] RESEND_API_KEY no configurado: se omite el aviso de fallo de ${supplierName}.`);
-    return;
-  }
-
-  const from = env.RESEND_FROM_EMAIL || 'Victor So Professional <info@victorso.com>';
-  const to = env.SERVICE_REQUEST_TO_EMAIL || 'info@victorso.com';
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      subject: `⚠️ Fallo en la sincronización automática — ${supplierName}`,
-      html: `
-        <p>La sincronización automática de <strong>${supplierName}</strong> ha fallado:</p>
-        <p style="font-family: monospace; background: #f4f4f4; padding: 8px 12px; border-radius: 6px;">${error}</p>
-        <p>Revisa el panel de sincronización para más detalle.</p>
-      `,
-    }),
+  await queueAdminAlert(env, {
+    subject: `⚠️ Fallo en la sincronización automática — ${supplierName}`,
+    html: `
+      <p>La sincronización automática de <strong>${supplierName}</strong> ha fallado:</p>
+      <p style="font-family: monospace; background: #f4f4f4; padding: 8px 12px; border-radius: 6px;">${error}</p>
+      <p>Revisa el panel de sincronización para más detalle.</p>
+    `,
   });
-
-  if (!response.ok) {
-    console.error(`[sync] Error enviando aviso de fallo:`, await response.text());
-  }
 }
 
 /** Avisa al admin de que una sincronización automática ha encontrado
@@ -244,35 +214,14 @@ export async function sendPriceChangesPendingEmail(
   env: Env,
   {supplierName, count, adminUrl}: {supplierName: string; count: number; adminUrl: string},
 ): Promise<void> {
-  if (!env.RESEND_API_KEY) {
-    console.warn(`[sync] RESEND_API_KEY no configurado: se omite el aviso de precios pendientes de ${supplierName}.`);
-    return;
-  }
-
-  const from = env.RESEND_FROM_EMAIL || 'Victor So Professional <info@victorso.com>';
-  const to = env.SERVICE_REQUEST_TO_EMAIL || 'info@victorso.com';
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      subject: `💲 ${count} cambio${count === 1 ? '' : 's'} de precio pendiente${count === 1 ? '' : 's'} — ${supplierName}`,
-      html: `
-        <p>La sincronización de <strong>${supplierName}</strong> ha detectado <strong>${count}</strong> cambio${count === 1 ? '' : 's'} de precio que no se ha${count === 1 ? '' : 'n'} aplicado automáticamente.</p>
-        <p>Revísalo${count === 1 ? '' : 's'} y confírmalo${count === 1 ? '' : 's'} a mano en el panel:</p>
-        <p><a href="${adminUrl}">Ir al panel de sincronización</a></p>
-      `,
-    }),
+  await queueAdminAlert(env, {
+    subject: `💲 ${count} cambio${count === 1 ? '' : 's'} de precio pendiente${count === 1 ? '' : 's'} — ${supplierName}`,
+    html: `
+      <p>La sincronización de <strong>${supplierName}</strong> ha detectado <strong>${count}</strong> cambio${count === 1 ? '' : 's'} de precio que no se ha${count === 1 ? '' : 'n'} aplicado automáticamente.</p>
+      <p>Revísalo${count === 1 ? '' : 's'} y confírmalo${count === 1 ? '' : 's'} a mano en el panel:</p>
+      <p><a href="${adminUrl}">Ir al panel de sincronización</a></p>
+    `,
   });
-
-  if (!response.ok) {
-    console.error(`[sync] Error enviando aviso de precios pendientes:`, await response.text());
-  }
 }
 
 /** Aviso de la "vigilancia de precio" automática de los distribuidores
@@ -294,13 +243,6 @@ export async function sendDistributorPriceWatchEmail(
     adminUrl: string;
   },
 ): Promise<void> {
-  if (!env.RESEND_API_KEY) {
-    console.warn(`[sync] RESEND_API_KEY no configurado: se omite el aviso de vigilancia de precio de ${supplierName}.`);
-    return;
-  }
-
-  const from = env.RESEND_FROM_EMAIL || 'Victor So Professional <info@victorso.com>';
-  const to = env.SERVICE_REQUEST_TO_EMAIL || 'info@victorso.com';
   const total = increases.length + decreases.length;
 
   function rowsHtml(rows: Array<{title: string; priceFrom: number; priceTo: number}>): string {
@@ -310,28 +252,15 @@ export async function sendDistributorPriceWatchEmail(
       .join('');
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      subject: `💲 ${total} cambio${total === 1 ? '' : 's'} de precio detectado${total === 1 ? '' : 's'} — ${supplierName}`,
-      html: `
-        <p>La vigilancia automática de precios de <strong>${supplierName}</strong> ha detectado cambios respecto
-        al precio actual en Shopify. <strong>No se ha aplicado nada</strong> — es solo un aviso.</p>
-        ${increases.length > 0 ? `<p>📈 <strong>${increases.length} subida${increases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(increases)}</ul>` : ''}
-        ${decreases.length > 0 ? `<p>📉 <strong>${decreases.length} bajada${decreases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(decreases)}</ul>` : ''}
-        <p>Revísalo y aplica lo que corresponda a mano en el panel:</p>
-        <p><a href="${adminUrl}">Ir a Distribuidores</a></p>
-      `,
-    }),
+  await queueAdminAlert(env, {
+    subject: `💲 ${total} cambio${total === 1 ? '' : 's'} de precio detectado${total === 1 ? '' : 's'} — ${supplierName}`,
+    html: `
+      <p>La vigilancia automática de precios de <strong>${supplierName}</strong> ha detectado cambios respecto
+      al precio actual en Shopify. <strong>No se ha aplicado nada</strong> — es solo un aviso.</p>
+      ${increases.length > 0 ? `<p>📈 <strong>${increases.length} subida${increases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(increases)}</ul>` : ''}
+      ${decreases.length > 0 ? `<p>📉 <strong>${decreases.length} bajada${decreases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(decreases)}</ul>` : ''}
+      <p>Revísalo y aplica lo que corresponda a mano en el panel:</p>
+      <p><a href="${adminUrl}">Ir a Distribuidores</a></p>
+    `,
   });
-
-  if (!response.ok) {
-    console.error(`[sync] Error enviando aviso de vigilancia de precio:`, await response.text());
-  }
 }

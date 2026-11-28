@@ -1,0 +1,29 @@
+name: Enviar avisos por correo pendientes
+
+on:
+  schedule:
+    # Cada 10 min, en minutos "raros" (4, 14, 24...) en vez de en punto —
+    # mismo motivo que sync-supplier-feeds.yml: GitHub no garantiza la hora
+    # exacta y los minutos redondos (0, 15, 30, 45) van más saturados.
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  send:
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: scripts/send-emails
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: node send-pending-emails.mjs
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
+          FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
+          GMAIL_USER: info@victorso.com
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
