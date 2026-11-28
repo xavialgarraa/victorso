@@ -58,7 +58,10 @@ export async function action({request, context}: Route.ActionArgs) {
   }
 
   try {
-    const adminUrl = new URL('/admin-interno/resenas', request.url).toString();
+    // Dominio fijo, no derivado de request.url (endpoint público — el Host
+    // de la petición no es de fiar para construir un enlace de email).
+    // TODO (migración a victorso.com): cambiar este dominio.
+    const adminUrl = new URL('/admin-interno/resenas', 'https://www.victorso.es').toString();
     await sendNewReviewPendingEmail(context.env, {productTitle, name, rating, comment, adminUrl});
   } catch (error) {
     console.error('[reviews] admin alert email', error);

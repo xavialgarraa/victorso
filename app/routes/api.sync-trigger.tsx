@@ -63,7 +63,11 @@ export async function action({request, context}: Route.ActionArgs) {
 
   const suppliers = await listSuppliers(context.env);
   const results: Array<Record<string, unknown>> = [];
-  const adminUrl = new URL('/admin-interno/proveedores', request.url).toString();
+  // Dominio fijo, no derivado de request.url: este endpoint es público (solo
+  // protegido por el secreto) y el Host de la petición no es de fiar para
+  // construir un enlace que luego se manda por email al admin.
+  // TODO (migración a victorso.com): cambiar este dominio.
+  const adminUrl = new URL('/admin-interno/proveedores', 'https://www.victorso.es').toString();
 
   if (context.env.STELORDER_API_KEY) {
     const startedAt = new Date().toISOString();
@@ -168,7 +172,7 @@ export async function action({request, context}: Route.ActionArgs) {
     }
   }
 
-  const distributorAdminUrl = new URL('/admin-interno/distribuidores', request.url).toString();
+  const distributorAdminUrl = new URL('/admin-interno/distribuidores', 'https://www.victorso.es').toString();
   for (const {id, name} of DISTRIBUTOR_PRICE_WATCH_SUPPLIERS) {
     const startedAt = new Date().toISOString();
     try {

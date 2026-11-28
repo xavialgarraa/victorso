@@ -1,14 +1,26 @@
 import {addDoc} from '~/lib/firestore.server';
 
+/** Escapa texto que viene de un formulario público (nombre, mensaje,
+ * comentario...) antes de meterlo en el HTML del email — sin esto, alguien
+ * podría meter `<a>`/`<img>` en un campo de texto y que el cliente de
+ * correo del admin lo renderice como HTML real (phishing, enlaces falsos). */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const EMAIL_QUEUE_COLLECTION = 'pending_emails';
-// Mientras se prueba este sistema nuevo (envío real por Gmail en vez de
-// Resend — ver scripts/send-emails/), todos los avisos AL ADMIN van a la
-// cuenta personal de Xavi, no al buzón de info@victorso.com, y con este
-// prefijo en el asunto. Quitar ambas cosas cuando se confirme que todo
-// llega bien — buscar "CONSTRUCTION_PREFIX"/"ADMIN_ALERT_TO" en este
-// fichero, son las únicas dos líneas a tocar.
-const ADMIN_ALERT_TO = 'xavieralgarraperez@gmail.com';
-const CONSTRUCTION_PREFIX = '[EN CONSTRUCCIÓN] ';
+// Avisos al equipo comercial (precios pendientes, reseñas por moderar,
+// solicitudes de presupuesto).
+const ADMIN_ALERT_TO = 'info@victorso.com';
+// Avisos de infraestructura / errores de la web a corregir (fallos de
+// sincronización, resúmenes técnicos) — van al programador, no al comercial.
+const DEV_ALERT_TO = 'xavieralgarraperez@gmail.com';
+const CONSTRUCTION_PREFIX = '';
 
 /** Deja un correo listo en Firestore para que lo mande de verdad el runner
  * de GitHub Actions (scripts/send-emails/, cada pocos minutos, remitente
@@ -26,11 +38,17 @@ async function queueAdminAlert(env: Env, {subject, html}: {subject: string; html
   await queueEmail(env, {to: ADMIN_ALERT_TO, subject: `${CONSTRUCTION_PREFIX}${subject}`, html});
 }
 
+/** Igual que queueAdminAlert, pero para avisos de infraestructura / errores
+ * de la web a corregir — van al programador (DEV_ALERT_TO), no al comercial. */
+async function queueDevAlert(env: Env, {subject, html}: {subject: string; html: string}): Promise<void> {
+  await queueEmail(env, {to: DEV_ALERT_TO, subject: `${CONSTRUCTION_PREFIX}${subject}`, html});
+}
+
 /** Para avisos sueltos que no encajan en ninguna de las funciones de abajo
  * (resúmenes, errores de infraestructura puntuales...) — mismo mecanismo,
  * sin tener que añadir una función nueva cada vez. */
 export async function sendAdminAlertEmail(env: Env, {subject, html}: {subject: string; html: string}): Promise<void> {
-  await queueAdminAlert(env, {subject, html});
+  await queueDevAlert(env, {subject, html});
 }
 
 /** Envía el aviso de restock via Resend. Si RESEND_API_KEY no está
@@ -88,13 +106,13 @@ export async function sendServiceRequestEmail(
   {name, contact, type, message}: {name: string; contact: string; type: string; message: string},
 ): Promise<void> {
   await queueAdminAlert(env, {
-    subject: `Nueva solicitud de presupuesto (${REQUEST_TYPE_LABEL[type] || type}) — ${name}`,
+    subject: `Nueva solicitud de presupuesto (${REQUEST_TYPE_LABEL[type] || type}) — ${escapeHtml(name)}`,
     html: `
       <p>Nueva solicitud desde la web:</p>
-      <p><strong>Nombre:</strong> ${name}</p>
-      <p><strong>Contacto:</strong> ${contact}</p>
+      <p><strong>Nombre:</strong> ${escapeHtml(name)}</p>
+      <p><strong>Contacto:</strong> ${escapeHtml(contact)}</p>
       <p><strong>Tipo:</strong> ${REQUEST_TYPE_LABEL[type] || type}</p>
-      <p><strong>Mensaje:</strong><br>${message.replace(/\n/g, '<br>')}</p>
+      <p><strong>Mensaje:</strong><br>${escapeHtml(message).replace(/\n/g, '<br>')}</p>
     `,
   });
 }
@@ -123,7 +141,7 @@ export async function sendServiceRequestConfirmationEmail(
       to,
       subject: 'Hemos recibido tu solicitud — Victor So Professional',
       html: `
-        <p>Hola ${name},</p>
+        <p>Hola ${escapeHtml(name)},</p>
         <p>Hemos recibido tu solicitud de ${REQUEST_TYPE_LABEL[type] || type.toLowerCase()} y nos pondremos en contacto contigo en breve.</p>
         <p>Si lo necesitas antes, puedes escribirnos por WhatsApp al <a href="https://wa.me/34619406443">619 406 443</a> o llamar al 972 364 114.</p>
         <p>— Victor So Professional</p>
@@ -150,9 +168,9 @@ export async function sendNewReviewPendingEmail(
   await queueAdminAlert(env, {
     subject: `Nueva reseña pendiente de moderación — ${productTitle}`,
     html: `
-      <p>Nueva reseña en <strong>${productTitle}</strong>:</p>
-      <p><strong>${name}</strong> — ${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</p>
-      <p>${comment.replace(/\n/g, '<br>')}</p>
+      <p>Nueva reseña en <strong>${escapeHtml(productTitle)}</strong>:</p>
+      <p><strong>${escapeHtml(name)}</strong> — ${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</p>
+      <p>${escapeHtml(comment).replace(/\n/g, '<br>')}</p>
       <p><a href="${adminUrl}">Moderar reseñas</a></p>
     `,
   });
@@ -181,8 +199,8 @@ export async function sendReviewApprovedEmail(
       to,
       subject: '¡Tu reseña ya está publicada!',
       html: `
-        <p>Hola ${name},</p>
-        <p>Gracias por tu opinión sobre <strong>${productTitle}</strong> — ya está publicada en la ficha del producto.</p>
+        <p>Hola ${escapeHtml(name)},</p>
+        <p>Gracias por tu opinión sobre <strong>${escapeHtml(productTitle)}</strong> — ya está publicada en la ficha del producto.</p>
         <p><a href="${productUrl}">Ver la reseña</a></p>
         <p>— Victor So Professional</p>
       `,
@@ -199,7 +217,7 @@ export async function sendSyncFailureEmail(
   env: Env,
   {supplierName, error}: {supplierName: string; error: string},
 ): Promise<void> {
-  await queueAdminAlert(env, {
+  await queueDevAlert(env, {
     subject: `⚠️ Fallo en la sincronización automática — ${supplierName}`,
     html: `
       <p>La sincronización automática de <strong>${supplierName}</strong> ha fallado:</p>
