@@ -96,11 +96,7 @@ export default function AdminCategorias() {
   return (
     <AdminShell user={user} wide>
       <h1>Carátulas de categorías</h1>
-      <p style={{color: 'var(--text-muted)', fontSize: '.9rem', maxWidth: 640}}>
-        Por defecto, cada categoría muestra la foto de un producto suyo elegida al azar en cada visita. Si subes
-        una carátula aquí, esa categoría siempre mostrará esa foto en su lugar (en la home y en la página de la
-        categoría). Puedes quitarla cuando quieras para volver a la aleatoria.
-      </p>
+      <p style={{color: 'var(--text-muted)', fontSize: '.9rem'}}>Sin carátula, sale una foto aleatoria de la categoría.</p>
 
       <div className="admin-card">
         <div className="hero-admin__list">

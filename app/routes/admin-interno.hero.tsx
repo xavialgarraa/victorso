@@ -390,11 +390,7 @@ function SlideFields({
           </p>
         )}
         {product && (
-          <p className="admin-hint">
-            Enlazado a <strong>{product.title}</strong> — foto (si no subes una) y precio salen de ahí solos.
-            El enlace de abajo se rellena solo con su ficha, pero lo puedes cambiar si quieres mandar a otro
-            sitio.
-          </p>
+          <p className="admin-hint">Enlazado a <strong>{product.title}</strong> — foto y precio salen de ahí solos.</p>
         )}
 
         <label>{product ? 'Imagen (opcional — sin esto se usa la del producto)' : 'Imagen'}</label>
@@ -661,12 +657,7 @@ export default function AdminHero() {
         </details>
 
         <h2 style={{marginTop: 28}}>Relleno automático</h2>
-        <p className="admin-hint">
-          Si se queda sin slides manuales (o si quieres dejarlo siempre activo como añadido), se completa solo
-          con el producto novedad / más vendido. Con los interruptores de abajo lo activas o desactivas; con el
-          botón "Ocultar" de cada tarjeta puedes quitar solo una tarjeta concreta del relleno, sin tocar las
-          demás.
-        </p>
+        <p className="admin-hint">Se completa solo con novedad/más vendido si faltan slides.</p>
         <Form method="post">
           <input type="hidden" name="intent" value="save-settings" />
           <div className="hero-admin__toggle-row">

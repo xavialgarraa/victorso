@@ -128,11 +128,7 @@ export default function AdminColecciones() {
   return (
     <AdminShell user={user} wide>
       <h1>Banners de colección</h1>
-      <p style={{color: 'var(--text-muted)', fontSize: '.9rem', maxWidth: 680}}>
-        Banner editorial opcional para la cabecera de una colección (marca o campaña): título, texto y hasta 3
-        argumentos de venta con icono. Escribe solo en español — al guardar se traduce automáticamente a los
-        demás idiomas de la web. Si una colección no tiene banner activo, se muestra tal cual (sin cabecera extra).
-      </p>
+      <p style={{color: 'var(--text-muted)', fontSize: '.9rem'}}>Escribe en español — se traduce solo al resto de idiomas.</p>
 
       <div style={{display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20}}>
         {collections.map((c) => (

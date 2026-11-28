@@ -601,15 +601,7 @@ export default function AdminProveedores() {
           </div>
           <LastRunBadge run={latestRuns['stelorder']} />
         </div>
-        <p className="admin-hint" style={{marginTop: 8, maxWidth: 640}}>
-          A diferencia de los demás proveedores, StelOrder puede traer productos que{' '}
-          <strong>no existen todavía</strong> en la tienda — hay que crearlos, no solo actualizar stock. Solo se
-          sincronizan los productos que Victor marca a mano en StelOrder: escribiendo <strong>"web"</strong> en
-          el comentario privado del producto (y necesitan código de barras). La categoría real la decide la IA
-          leyendo el nombre, y la descripción también la revisa la IA en español (traduce/pule la de StelOrder
-          si existe, sin inventar datos técnicos nuevos). El cron diario ya crea y actualiza esto solo — estos
-          botones son solo para no esperar al cron.
-        </p>
+        <p className="admin-hint" style={{marginTop: 8}}>Productos marcados "web" en StelOrder. El cron diario ya lo hace solo; esto es para no esperar.</p>
 
         <Form method="post" style={{marginTop: 12}}>
           <input type="hidden" name="intent" value="stelorder-sync" />
@@ -695,13 +687,7 @@ export default function AdminProveedores() {
             {stelorderSummary.priceChanges.length > 0 && (
               <>
                 <h3 style={{marginTop: 24}}>Cambios de precio detectados ({stelorderSummary.priceChanges.length})</h3>
-                <p className="admin-hint" style={{maxWidth: 600}}>
-                  El precio <strong>nunca se cambia desde aquí</strong> — cámbialo a mano en Shopify (enlace directo
-                  en cada fila) o espera, el stock se sigue sincronizando igual aunque el precio quede pendiente.{' '}
-                  <strong>Ojo:</strong> esto compara el <code>sales-price</code> de StelOrder contra el precio actual
-                  en Shopify — si le has puesto una oferta/promoción directamente en Shopify, también saldrá aquí
-                  como "cambio" aunque no sea un cambio de coste real en StelOrder.
-                </p>
+                <p className="admin-hint">El precio nunca se cambia solo — cámbialo a mano en Shopify.</p>
                 <div className="admin-scroll" style={{maxHeight: 320}}>
                   <table className="admin-table">
                     <thead>
@@ -819,14 +805,7 @@ export default function AdminProveedores() {
           </div>
           <LastRunBadge run={latestRuns['stelorder-sku']} />
         </div>
-        <p className="admin-hint" style={{marginTop: 8, maxWidth: 640}}>
-          Para el catálogo migrado de LiveCommerce (subido una vez por CSV nativo de Shopify, no por este
-          panel): aquí el producto <strong>ya existe</strong> en Shopify, y el cruce con StelOrder se hace por{' '}
-          <strong>SKU = full-reference de StelOrder</strong> — nunca por EAN (en estos productos antiguos no
-          es fiable). Solo se toca el stock (<code>real-stock</code>, nunca el virtual); el precio se deja
-          siempre pendiente de confirmación manual, igual que con Walkasse. Lo que no cruza o cruza por
-          duplicado se lista abajo para que lo corrijáis en StelOrder, no se adivina nada.
-        </p>
+        <p className="admin-hint" style={{marginTop: 8}}>Catálogo migrado, cruza por SKU en vez de EAN. Solo toca stock.</p>
 
         <Form method="post" style={{marginTop: 12}}>
           <input type="hidden" name="intent" value="stelorder-sku-sync" />
@@ -900,10 +879,7 @@ export default function AdminProveedores() {
             {skuPriceChangedRows.length > 0 && (
               <>
                 <h3 style={{marginTop: 24}}>Cambios de precio detectados — pendientes de confirmar ({skuPriceChangedRows.length})</h3>
-                <p className="admin-hint">
-                  El precio <strong>nunca se cambia desde aquí</strong> — cámbialo a mano en Shopify (enlace directo
-                  en cada fila) o espera, el stock se sigue sincronizando igual aunque el precio quede pendiente.
-                </p>
+                <p className="admin-hint">El precio nunca se cambia solo — cámbialo a mano en Shopify.</p>
                 <div className="admin-scroll">
                   <table className="admin-table">
                     <thead>
@@ -1085,16 +1061,7 @@ export default function AdminProveedores() {
                   <span className="admin-stat__label">Sin coincidencia</span>
                 </div>
               </div>
-              <p className="admin-hint" style={{maxWidth: 640}}>
-                "Filas en el feed" es todo lo que vende {config.name} (incluye marcas que no tenemos en la
-                tienda). "Coinciden por EAN" es lo que sí está en nuestro catálogo, cruzando por código de
-                barras contra todos los productos, sin mirar la marca. De esas, "Con cambios" son las que
-                tienen el stock o el precio distinto — eso es justo lo que se escribiría en Shopify si confirmas.
-                El stock se sustituye por el del feed tal cual (no se suma ni se resta); el precio también se
-                reemplaza directamente, sin aplicar ningún margen. "Sin coincidencia" son productos del feed
-                cuyo EAN no existe en tu catálogo — normal si {config.name} vende más referencias de las que
-                tienes dadas de alta.
-              </p>
+              <p className="admin-hint">Cruce por EAN contra todo el catálogo. Stock y precio se sustituyen tal cual.</p>
 
               {summary.orphaned.length > 0 && (
                 <div className="admin-card" style={{borderLeft: '3px solid var(--red)', marginTop: 16}}>
@@ -1102,11 +1069,7 @@ export default function AdminProveedores() {
                     ⚠ {summary.orphaned.length} producto{summary.orphaned.length === 1 ? '' : 's'} de {config.name}{' '}
                     ya no está{summary.orphaned.length === 1 ? '' : 'n'} en su feed
                   </h2>
-                  <p className="admin-hint">
-                    Son productos con la marca de este proveedor que siguen activos en la tienda, pero cuyo EAN ha
-                    desaparecido del feed actual — normalmente significa que el proveedor los ha descatalogado por
-                    su lado. El stock se queda congelado tal como estaba la última vez que sí coincidían.
-                  </p>
+                  <p className="admin-hint">Ya no están en el feed — probablemente descatalogados. Stock congelado.</p>
                   <div className="admin-scroll" style={{maxHeight: 220, marginBottom: 12}}>
                     <table className="admin-table">
                       <thead>
@@ -1335,11 +1298,7 @@ export default function AdminProveedores() {
               <input type="checkbox" name="active" defaultChecked className="admin-check" />
               Activo
             </label>
-            <p className="admin-hint">
-              Nota: para sincronizar de verdad un proveedor nuevo con un formato de feed distinto al de Walkasse,
-              hay que escribirle su propio parser (como <code>walkasse.server.ts</code>) — esto solo guarda la
-              configuración.
-            </p>
+            <p className="admin-hint">Esto solo guarda la configuración — un feed nuevo necesita su propio parser.</p>
             <button type="submit" className="admin-btn admin-btn--outline" style={{marginTop: 8}}>
               Crear proveedor
             </button>

@@ -102,11 +102,7 @@ export default function AdminInstalaciones() {
   return (
     <AdminShell user={user} wide>
       <h1>Instalaciones</h1>
-      <p style={{color: 'var(--text-muted)', fontSize: '.9rem', maxWidth: 640}}>
-        Las instalaciones que salen en <code>/instalaciones</code>. La foto se recorta a 16:10 (apaisada) —
-        una foto ancha del trabajo terminado queda mejor que una vertical. El "Orden" decide en qué posición
-        sale cada una (menor va primero).
-      </p>
+      <p style={{color: 'var(--text-muted)', fontSize: '.9rem'}}>Foto 16:10 (apaisada). "Orden" menor va primero.</p>
 
       <div className="admin-card">
         <h2 style={{marginTop: 0}}>Todas ({installations.length})</h2>
