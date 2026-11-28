@@ -1,5 +1,6 @@
+import type {HydrogenContext} from '@shopify/hydrogen';
 import type {Route} from './+types/api.chat';
-import {searchProductsForChat, type ProductSearchResult} from '~/lib/productSearch.server';
+import {searchProductsForChat, getProductCardByHandle, type ProductSearchResult} from '~/lib/productSearch.server';
 import {checkRateLimit} from '~/lib/rateLimit.server';
 import {normalizeChatInternalUrl} from '~/lib/chatInternalUrl';
 
@@ -135,23 +136,38 @@ async function callAnthropic(
 }
 
 /** Busca los enlaces [texto](url) que Claude puso en su respuesta final y,
- * de los que correspondan a un producto real visto durante la búsqueda,
- * devuelve sus datos completos (con imagen) en orden de aparición — así el
- * chat puede sustituir ese enlace por una tarjeta. Se normaliza antes de
- * buscar porque el modelo a veces escribe el enlace mal formado (ver
- * normalizeChatInternalUrl) y aun así tiene que encontrar el producto. */
-function extractMentionedProducts(
+ * de los que correspondan a un producto real, devuelve sus datos completos
+ * (con imagen) en orden de aparición — así el chat puede sustituir ese
+ * enlace por una tarjeta. Se normaliza antes de buscar porque el modelo a
+ * veces escribe el enlace mal formado (ver normalizeChatInternalUrl).
+ *
+ * "seenProducts" solo tiene lo que se ha buscado en ESTA petición — cada
+ * mensaje del chat es una petición nueva a este servidor (ver más abajo),
+ * así que si el asistente recomienda aquí un producto que solo buscó en un
+ * turno anterior de la conversación (lo recuerda por el texto, sin volver a
+ * llamar a search_products), no estará en ese mapa. Para esos casos se cae
+ * en un respaldo: pedirlo por su handle directamente (ver
+ * getProductCardByHandle) en vez de dejar esa mención sin tarjeta. */
+async function extractMentionedProducts(
   reply: string,
   seenProducts: Map<string, ProductSearchResult>,
-): ProductSearchResult[] {
+  storefront: HydrogenContext['storefront'],
+): Promise<ProductSearchResult[]> {
   const linkRe = /\[[^\]]+\]\(([^)]+)\)/g;
+  const urls: string[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = linkRe.exec(reply))) urls.push(normalizeChatInternalUrl(match[1]));
+
   const found: ProductSearchResult[] = [];
   const addedUrls = new Set<string>();
-  let match: RegExpExecArray | null;
-  while ((match = linkRe.exec(reply))) {
-    const url = normalizeChatInternalUrl(match[1]);
-    const product = seenProducts.get(url);
-    if (product && !addedUrls.has(url)) {
+  for (const url of urls) {
+    if (addedUrls.has(url)) continue;
+    let product = seenProducts.get(url);
+    if (!product && url.startsWith('/products/')) {
+      const handle = url.slice('/products/'.length).split(/[?#]/)[0];
+      product = (await getProductCardByHandle(storefront, handle)) ?? undefined;
+    }
+    if (product) {
       addedUrls.add(url);
       found.push(product);
     }
@@ -211,7 +227,7 @@ export async function action({request, context}: Route.ActionArgs) {
       if (data.stop_reason !== 'tool_use') {
         const reply = data.content.find((b) => b.type === 'text')?.text?.trim();
         if (!reply) break;
-        return Response.json({reply, products: extractMentionedProducts(reply, seenProducts)});
+        return Response.json({reply, products: await extractMentionedProducts(reply, seenProducts, context.storefront)});
       }
 
       conversation.push({role: 'assistant', content: data.content});

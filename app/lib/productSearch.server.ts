@@ -78,3 +78,58 @@ export async function searchProductsForChat(
     image: p.featuredImage?.url ?? null,
   }));
 }
+
+const PRODUCT_BY_HANDLE_QUERY = `#graphql
+  query ChatProductByHandle($handle: String!, $country: CountryCode, $language: LanguageCode)
+    @inContext(country: $country, language: $language) {
+    product(handle: $handle) {
+      title
+      vendor
+      description(truncateAt: 300)
+      priceRange {
+        minVariantPrice {
+          amount
+          currencyCode
+        }
+      }
+      featuredImage {
+        url(transform: {maxWidth: 200})
+        altText
+      }
+      selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {
+        availableForSale
+      }
+    }
+  }
+` as const;
+
+/** Mismo resultado que searchProductsForChat, pero para UN producto del que
+ * ya se sabe el handle — hace falta porque cada mensaje del chat es una
+ * petición nueva a este servidor con su propio "seenProducts" vacío (ver
+ * api.chat.tsx): si el asistente menciona en esta respuesta un producto que
+ * solo buscó en un turno ANTERIOR de la conversación (lo recuerda por el
+ * texto, sin volver a llamar a search_products), ese producto no está en el
+ * mapa de esta petición y la tarjeta no se podría generar sin este
+ * respaldo. */
+export async function getProductCardByHandle(
+  storefront: HydrogenContext['storefront'],
+  handle: string,
+): Promise<ProductSearchResult | null> {
+  try {
+    const {product} = await storefront.query(PRODUCT_BY_HANDLE_QUERY, {variables: {handle}});
+    if (!product) return null;
+    return {
+      title: product.title,
+      vendor: product.vendor,
+      description: product.description,
+      price: product.priceRange.minVariantPrice.amount,
+      currency: product.priceRange.minVariantPrice.currencyCode,
+      available: product.selectedOrFirstAvailableVariant?.availableForSale ?? true,
+      url: `/products/${handle}`,
+      image: product.featuredImage?.url ?? null,
+    };
+  } catch (error) {
+    console.error('[chat] getProductCardByHandle error:', error);
+    return null;
+  }
+}
