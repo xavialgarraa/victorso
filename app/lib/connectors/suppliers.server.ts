@@ -84,6 +84,24 @@ export async function listRecentSyncRuns(env: Env, limit = 10): Promise<Array<{i
     .slice(0, limit);
 }
 
+/** Igual que listRecentSyncRuns pero de uno o varios proveedores en
+ * concreto (p. ej. "stelorder" y "stelorder-sku" juntos) — para mostrar su
+ * historial (con el mismo detalle desplegable) en su propia página en vez
+ * de solo en el Historial general. */
+export async function listRecentSyncRunsForSupplier(
+  env: Env,
+  supplierId: string | string[],
+  limit = 14,
+): Promise<Array<{id: string; run: SyncRunLog}>> {
+  const ids = new Set(Array.isArray(supplierId) ? supplierId : [supplierId]);
+  const docs = await listDocs<SyncRunLog>(env, 'sync_runs');
+  return docs
+    .map((d) => ({id: d.id, run: d.data}))
+    .filter((d) => ids.has(d.run.supplierId))
+    .sort((a, b) => (a.run.finishedAt < b.run.finishedAt ? 1 : -1))
+    .slice(0, limit);
+}
+
 /** La última ejecución registrada de CADA proveedor (incluye "stelorder"
  * y "stelorder-sku", que solo se escriben desde el cron diario — ver
  * api.sync-trigger.tsx — nunca desde los botones de "Comparar" de este

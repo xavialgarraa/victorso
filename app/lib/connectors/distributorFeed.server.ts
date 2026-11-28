@@ -46,6 +46,20 @@ export async function getDistributorFeedMeta(env: Env, supplierId: string): Prom
  * del panel ("qué cambió cada día"). Si ese día falló (FTP caído,
  * formato distinto...) viene con ok:false y el mensaje de error, sin
  * las demás cifras. */
+export type DistributorSyncHistoryDetails = {
+  added: Array<{ean: string; title: string; sku: string}>;
+  removed: Array<{ean: string; title: string; sku: string}>;
+  changed: Array<{
+    ean: string;
+    title: string;
+    sku: string;
+    priceFrom: number | null;
+    priceTo: number | null;
+    stockFrom: number | null;
+    stockTo: number | null;
+  }>;
+};
+
 export type DistributorSyncHistoryEntry = {
   supplierId: string;
   ranAt: string;
@@ -56,6 +70,10 @@ export type DistributorSyncHistoryEntry = {
   removed?: number;
   priceChanged?: number;
   stockChanged?: number;
+  // Opcional porque las ejecuciones de antes de añadir esto (ver
+  // sync-ftp-feeds.mjs) solo tienen los totales de arriba, no el detalle
+  // fila a fila.
+  details?: DistributorSyncHistoryDetails;
 };
 
 /** Las últimas ejecuciones de un proveedor, más recientes primero. El

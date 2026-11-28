@@ -1,4 +1,4 @@
-import {Suspense, useState} from 'react';
+import {Fragment, Suspense, useState} from 'react';
 import {Await, Form, data, useActionData, useFetcher, useLoaderData, useNavigation, useSearchParams} from 'react-router';
 import type {Route} from './+types/admin-interno.distribuidores';
 import {requireAdminUser} from '~/lib/adminSession.server';
@@ -11,6 +11,8 @@ import {
   listDistributorSyncHistory,
   pruneDeletedFromSelection,
   type DistributorProduct,
+  type DistributorSyncHistoryEntry,
+  type DistributorSyncHistoryDetails,
 } from '~/lib/connectors/distributorFeed.server';
 import {
   applyDistributorCreations,
@@ -24,6 +26,8 @@ import {
   getPrimaryLocationId,
   getShopifyCatalogByBarcode,
 } from '~/lib/shopifyProducts.server';
+import {listRecentSyncRunsForSupplier} from '~/lib/connectors/suppliers.server';
+import {SyncRunHistoryTable} from '~/components/admin/SyncRunHistoryTable';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Distribuidores — Panel interno'}];
@@ -50,7 +54,7 @@ export async function loader({request, context}: Route.LoaderArgs) {
 
   const ftpSuppliers = SUPPLIERS.filter((s) => s.mode === 'ftp');
 
-  const [ftpMetas, allProducts, selection, catalog] = await Promise.all([
+  const [ftpMetas, allProducts, selection, catalog, stelOrderHistory] = await Promise.all([
     // El historial completo (14 ejecuciones) solo hace falta del
     // proveedor que se está viendo — de los demás basta la última, para
     // el punto de estado de la fila de arriba ("conectado"/"falló").
@@ -66,6 +70,11 @@ export async function loader({request, context}: Route.LoaderArgs) {
     getDistributorProducts(context.env, supplierId),
     getSelection(context.env, supplierId),
     getShopifyCatalogByBarcode(context.env),
+    // StelOrder no es un distribuidor de los de esta página (no hay EANs
+    // que marcar a mano, va solo por el cron) — pero Víctor pidió ver su
+    // historial desde aquí también, igual que ya se veía en
+    // /admin-interno/historial, con el mismo desplegable de detalle.
+    listRecentSyncRunsForSupplier(context.env, ['stelorder', 'stelorder-sku'], 14),
   ]);
 
   // Productos cuyo EAN ya existe en Shopify — para Walkasse esto es "ya se
@@ -164,6 +173,7 @@ export async function loader({request, context}: Route.LoaderArgs) {
       connectedProductIds: Object.fromEntries(
         pageItems.filter((p) => connectedEans.has(p.ean)).map((p) => [p.ean, catalog.get(p.ean)!.productId]),
       ),
+      stelOrderHistory,
     },
     {headers},
   );
@@ -351,6 +361,189 @@ export async function action({request, context}: Route.ActionArgs) {
 // El único numerito que puede tardar de verdad (el feed de Walkasse en
 // vivo si su caché ha caducado, ver el loader) — con su propio
 // Suspense/Await no bloquea el resto de la pestaña mientras resuelve.
+// Tabla de historial de un distribuidor FTP (Zentralmedia/Midwich) — una
+// fila por ejecución del proceso nocturno, desplegable para ver qué
+// productos en concreto subieron/bajaron/cambiaron ese día (ver "details"
+// en sync-ftp-feeds.mjs). Las ejecuciones de antes de que el script
+// empezara a guardar ese detalle no tienen "details" — esa fila
+// simplemente no se puede desplegar, en vez de mostrar algo vacío.
+function DistributorHistoryTable({history}: {history: DistributorSyncHistoryEntry[]}) {
+  const [expandedAt, setExpandedAt] = useState<string | null>(null);
+
+  if (history.length === 0) {
+    return <p className="admin-hint">Todavía no hay ninguna ejecución registrada para este distribuidor.</p>;
+  }
+
+  return (
+    <div className="admin-scroll" style={{maxHeight: 320, marginTop: 8}}>
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th style={{width: 24}}></th>
+            <th>Fecha</th>
+            <th>Resultado</th>
+            <th>Productos</th>
+            <th>Altas</th>
+            <th>Bajas</th>
+            <th>Precio</th>
+            <th>Stock</th>
+          </tr>
+        </thead>
+        <tbody>
+          {history.map((h) => {
+            const hasDetail = h.ok && Boolean(h.details);
+            const isOpen = hasDetail && expandedAt === h.ranAt;
+            return (
+              <Fragment key={h.ranAt}>
+                <tr
+                  onClick={() => hasDetail && setExpandedAt(isOpen ? null : h.ranAt)}
+                  style={{cursor: hasDetail ? 'pointer' : 'default', background: isOpen ? '#fafafb' : undefined}}
+                >
+                  <td style={{color: '#9a9aa2'}}>{hasDetail ? (isOpen ? '▾' : '▸') : ''}</td>
+                  <td>
+                    {new Date(h.ranAt).toLocaleString('es-ES', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </td>
+                  <td>
+                    {h.ok ? (
+                      <span style={{color: '#1a9c53', fontWeight: 600}}>OK</span>
+                    ) : (
+                      <span className="admin-msg--error" title={h.error}>
+                        Falló{h.error ? `: ${h.error.slice(0, 80)}` : ''}
+                      </span>
+                    )}
+                  </td>
+                  <td>{h.ok ? h.totalCount : '—'}</td>
+                  <td>{h.ok ? `+${h.added}` : '—'}</td>
+                  <td>{h.ok ? `-${h.removed}` : '—'}</td>
+                  <td>{h.ok ? h.priceChanged : '—'}</td>
+                  <td>{h.ok ? h.stockChanged : '—'}</td>
+                </tr>
+                {isOpen && h.details && (
+                  <tr>
+                    <td colSpan={8} style={{background: '#fafafb', padding: 16}}>
+                      <DistributorHistoryDetail details={h.details} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DistributorHistoryDetail({details}: {details: DistributorSyncHistoryDetails}) {
+  if (details.added.length === 0 && details.removed.length === 0 && details.changed.length === 0) {
+    return <p className="admin-hint">Sin ningún cambio ese día.</p>;
+  }
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 16}}>
+      {details.added.length > 0 && (
+        <div>
+          <h3 style={{margin: '0 0 8px', fontSize: '.9rem'}}>Altas ({details.added.length})</h3>
+          <div className="admin-scroll" style={{maxHeight: 220}}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>SKU</th>
+                  <th>EAN</th>
+                </tr>
+              </thead>
+              <tbody>
+                {details.added.map((p) => (
+                  <tr key={p.ean}>
+                    <td>{p.title}</td>
+                    <td>{p.sku || '—'}</td>
+                    <td>{p.ean}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {details.removed.length > 0 && (
+        <div>
+          <h3 style={{margin: '0 0 8px', fontSize: '.9rem'}}>Bajas ({details.removed.length})</h3>
+          <div className="admin-scroll" style={{maxHeight: 220}}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>SKU</th>
+                  <th>EAN</th>
+                </tr>
+              </thead>
+              <tbody>
+                {details.removed.map((p) => (
+                  <tr key={p.ean}>
+                    <td>{p.title}</td>
+                    <td>{p.sku || '—'}</td>
+                    <td>{p.ean}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {details.changed.length > 0 && (
+        <div>
+          <h3 style={{margin: '0 0 8px', fontSize: '.9rem'}}>Cambios de precio/stock ({details.changed.length})</h3>
+          <div className="admin-scroll" style={{maxHeight: 240}}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>SKU</th>
+                  <th>EAN</th>
+                  <th>Precio</th>
+                  <th>Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                {details.changed.map((p) => (
+                  <tr key={p.ean}>
+                    <td>{p.title}</td>
+                    <td>{p.sku || '—'}</td>
+                    <td>{p.ean}</td>
+                    <td>
+                      {p.priceFrom !== null && p.priceTo !== null ? (
+                        <>
+                          {p.priceFrom.toFixed(2)}€ → {p.priceTo.toFixed(2)}€{' '}
+                          <span style={{fontWeight: 600, color: p.priceTo > p.priceFrom ? '#b05a00' : '#16743a'}}>
+                            ({p.priceTo > p.priceFrom ? '↑' : '↓'})
+                          </span>
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td>
+                      {p.stockFrom !== null && p.stockTo !== null
+                        ? `${p.stockFrom} → ${p.stockTo} (${p.stockTo - p.stockFrom > 0 ? '+' : ''}${p.stockTo - p.stockFrom})`
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OverviewCount({
   promise,
   supplierId,
@@ -484,6 +677,7 @@ export default function AdminDistribuidores() {
     selectedEans,
     connectedEans,
     connectedProductIds,
+    stelOrderHistory,
   } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const navigation = useNavigation();
@@ -585,59 +779,22 @@ export default function AdminDistribuidores() {
               garantiza la hora exacta de estos avisos automáticos y a veces se retrasa hasta el mediodía, no es un
               fallo nuestro. "Altas" y "bajas" son productos que han aparecido o desaparecido del feed del
               distribuidor; "precio"/"stock" son cuántos productos ya existentes cambiaron de precio o de stock ese
-              día.
+              día. Pulsa una fila para ver el detalle (solo disponible desde que se empezó a guardar).
             </p>
-            {activeInfo.history.length === 0 ? (
-              <p className="admin-hint">Todavía no hay ninguna ejecución registrada para este distribuidor.</p>
-            ) : (
-              <div className="admin-scroll" style={{maxHeight: 260, marginTop: 8}}>
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Fecha</th>
-                      <th>Resultado</th>
-                      <th>Productos</th>
-                      <th>Altas</th>
-                      <th>Bajas</th>
-                      <th>Precio</th>
-                      <th>Stock</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeInfo.history.map((h) => (
-                      <tr key={h.ranAt}>
-                        <td>
-                          {new Date(h.ranAt).toLocaleString('es-ES', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </td>
-                        <td>
-                          {h.ok ? (
-                            <span style={{color: '#1a9c53', fontWeight: 600}}>OK</span>
-                          ) : (
-                            <span className="admin-msg--error" title={h.error}>
-                              Falló{h.error ? `: ${h.error.slice(0, 80)}` : ''}
-                            </span>
-                          )}
-                        </td>
-                        <td>{h.ok ? h.totalCount : '—'}</td>
-                        <td>{h.ok ? `+${h.added}` : '—'}</td>
-                        <td>{h.ok ? `-${h.removed}` : '—'}</td>
-                        <td>{h.ok ? h.priceChanged : '—'}</td>
-                        <td>{h.ok ? h.stockChanged : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <DistributorHistoryTable history={activeInfo.history} />
           </div>
         );
       })()}
+
+      <div className="admin-card" style={{marginBottom: 18}}>
+        <strong>Historial de sincronización — StelOrder</strong>
+        <p className="admin-hint" style={{marginTop: 4}}>
+          StelOrder no es un distribuidor de los de esta página (no hay EANs que marcar a mano, va solo por el cron
+          diario) — se ve aquí también para no tener que ir a /admin-interno/historial por separado. Pulsa una fila
+          para ver el desglose completo.
+        </p>
+        <SyncRunHistoryTable runs={stelOrderHistory} emptyMessage="Todavía no hay ninguna sincronización de StelOrder registrada." />
+      </div>
 
       <Form method="get" className="dist-toolbar">
         <input type="hidden" name="supplier" value={supplierId} />

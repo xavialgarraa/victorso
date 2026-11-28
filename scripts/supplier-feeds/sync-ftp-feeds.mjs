@@ -337,22 +337,65 @@ async function fetchMidwich() {
   }
 }
 
-// Compara el catálogo de antes y el de ahora (por EAN) para el
-// historial del panel — altas, bajas y cuántos cambiaron de precio o
-// de stock, no solo "cuántos productos hay hoy".
+// Tope por lista — con esto hay de sobra para un día normal (altas/bajas/
+// cambios suelen ser un puñado), y evita que un día con un cambio masivo de
+// verdad (p. ej. el distribuidor manda el feed vacío por error) reviente el
+// límite de 1 MiB por documento de Firestore. Si se corta, el total de
+// arriba (added/removed/...) sigue siendo el real — solo la lista detallada
+// se queda corta, nunca al revés.
+const DETAIL_LIST_CAP = 200;
+
+// Compara el catálogo de antes y el de ahora (por EAN) para el historial
+// del panel — no solo cuántos han cambiado, sino CUÁLES (ver "details" más
+// abajo), para poder desplegar la fila y verlo sin tener que ir a buscarlo
+// a mano en el feed del distribuidor.
 function diffProducts(oldProducts, newProducts) {
   const oldByEan = new Map(oldProducts.map((p) => [p.ean, p]));
   const newByEan = new Map(newProducts.map((p) => [p.ean, p]));
-  let added = 0, removed = 0, priceChanged = 0, stockChanged = 0;
-  for (const ean of newByEan.keys()) if (!oldByEan.has(ean)) added++;
-  for (const ean of oldByEan.keys()) if (!newByEan.has(ean)) removed++;
+
+  const added = [];
+  const removed = [];
+  const changed = [];
+  let priceChanged = 0;
+  let stockChanged = 0;
+
+  for (const [ean, newP] of newByEan) {
+    if (!oldByEan.has(ean)) added.push({ean, title: newP.title, sku: newP.sku});
+  }
+  for (const [ean, oldP] of oldByEan) {
+    if (!newByEan.has(ean)) removed.push({ean, title: oldP.title, sku: oldP.sku});
+  }
   for (const [ean, oldP] of oldByEan) {
     const newP = newByEan.get(ean);
     if (!newP) continue;
-    if (oldP.price !== newP.price) priceChanged++;
-    if (oldP.stock !== newP.stock) stockChanged++;
+    const priceDiff = oldP.price !== newP.price;
+    const stockDiff = oldP.stock !== newP.stock;
+    if (priceDiff) priceChanged++;
+    if (stockDiff) stockChanged++;
+    if (priceDiff || stockDiff) {
+      changed.push({
+        ean,
+        title: newP.title,
+        sku: newP.sku,
+        priceFrom: priceDiff ? oldP.price : null,
+        priceTo: priceDiff ? newP.price : null,
+        stockFrom: stockDiff ? oldP.stock : null,
+        stockTo: stockDiff ? newP.stock : null,
+      });
+    }
   }
-  return {added, removed, priceChanged, stockChanged};
+
+  return {
+    added: added.length,
+    removed: removed.length,
+    priceChanged,
+    stockChanged,
+    details: {
+      added: added.slice(0, DETAIL_LIST_CAP),
+      removed: removed.slice(0, DETAIL_LIST_CAP),
+      changed: changed.slice(0, DETAIL_LIST_CAP),
+    },
+  };
 }
 
 // Id de documento válido para Firestore (sin "/") y ordenable por fecha
