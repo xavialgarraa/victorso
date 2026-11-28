@@ -1,6 +1,7 @@
 import type {Route} from './+types/api.chat';
 import {searchProductsForChat, type ProductSearchResult} from '~/lib/productSearch.server';
 import {checkRateLimit} from '~/lib/rateLimit.server';
+import {normalizeChatInternalUrl} from '~/lib/chatInternalUrl';
 
 const ANTHROPIC_MODEL = 'claude-haiku-4-5-20251001';
 const MAX_MESSAGES = 20;
@@ -133,20 +134,22 @@ async function callAnthropic(
   return (await response.json()) as {content: AnthropicContentBlock[]; stop_reason: string};
 }
 
-/** Busca los enlaces [texto](/products/...) que Claude puso en su respuesta
- * final y, de los que correspondan a un producto real visto durante la
- * búsqueda, devuelve sus datos completos (con imagen) en orden de
- * aparición — así el chat puede sustituir ese enlace por una tarjeta. */
+/** Busca los enlaces [texto](url) que Claude puso en su respuesta final y,
+ * de los que correspondan a un producto real visto durante la búsqueda,
+ * devuelve sus datos completos (con imagen) en orden de aparición — así el
+ * chat puede sustituir ese enlace por una tarjeta. Se normaliza antes de
+ * buscar porque el modelo a veces escribe el enlace mal formado (ver
+ * normalizeChatInternalUrl) y aun así tiene que encontrar el producto. */
 function extractMentionedProducts(
   reply: string,
   seenProducts: Map<string, ProductSearchResult>,
 ): ProductSearchResult[] {
-  const linkRe = /\[[^\]]+\]\((\/products\/[^)]+)\)/g;
+  const linkRe = /\[[^\]]+\]\(([^)]+)\)/g;
   const found: ProductSearchResult[] = [];
   const addedUrls = new Set<string>();
   let match: RegExpExecArray | null;
   while ((match = linkRe.exec(reply))) {
-    const url = match[1];
+    const url = normalizeChatInternalUrl(match[1]);
     const product = seenProducts.get(url);
     if (product && !addedUrls.has(url)) {
       addedUrls.add(url);

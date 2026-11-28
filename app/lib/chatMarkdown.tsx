@@ -1,4 +1,7 @@
 import {Link} from 'react-router';
+import {INTERNAL_PATH_PREFIXES, normalizeChatInternalUrl} from '~/lib/chatInternalUrl';
+
+export {normalizeChatInternalUrl};
 
 export type ChatProduct = {
   title: string;
@@ -36,26 +39,11 @@ function ProductCard({product}: {product: ChatProduct}) {
   );
 }
 
-// Rutas propias de la web: si un enlace del asistente apunta a una de estas
-// (con o sin dominio inventado delante, p.ej. "https://victorso.com/products/x"),
-// se trata como navegación interna usando solo la ruta, ignorando el dominio.
-const INTERNAL_PATH_PREFIXES = [
-  '/products/',
-  '/collections/',
-  '/brand/',
-  '/blogs/',
-  '/search',
-  '/quienes-somos',
-  '/instalaciones',
-  '/marcas',
-  '/cart',
-];
-
 function resolveLinkHref(url: string): {to: string; internal: true} | {href: string; internal: false} {
-  let pathname = url;
-  if (/^https?:\/\//i.test(url)) {
+  let pathname = normalizeChatInternalUrl(url);
+  if (/^https?:\/\//i.test(pathname)) {
     try {
-      pathname = new URL(url).pathname;
+      pathname = new URL(pathname).pathname;
     } catch {
       return {href: url, internal: false};
     }
@@ -91,7 +79,7 @@ export function renderChatMarkdown(content: string, products: ChatProduct[] = []
     const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (linkMatch) {
       const [, text, url] = linkMatch;
-      const product = productByUrl.get(url);
+      const product = productByUrl.get(url) ?? productByUrl.get(normalizeChatInternalUrl(url));
       if (product) {
         return <ProductCard key={i} product={product} />;
       }
