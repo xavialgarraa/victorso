@@ -111,7 +111,16 @@ function walkasseToDistributorProduct(p: WalkasseProduct): DistributorProduct {
 export const LIVE_SUPPLIER_IDS = new Set(['walkasse']);
 const LIVE_FEED_CACHE_META_COLLECTION = 'distributor_live_feed_cache_meta';
 const LIVE_FEED_CACHE_CHUNK_COLLECTION = 'distributor_live_feed_cache_chunks';
-const LIVE_FEED_CACHE_TTL_MS = 3 * 60 * 1000;
+// Mientras se está viendo/filtrando la pestaña de Walkasse, la cuadrícula
+// de productos (a diferencia del recuento de arriba, que va aparte y no
+// bloquea nada — ver OverviewCount en la página) sí tiene que esperar a
+// este feed para poder pintarse — cualquier clic (filtro, página) dentro
+// de esa pestaña repite la espera si la caché ha caducado. 10 minutos en
+// vez de 3 para que, durante una sesión normal entrando y saliendo del
+// panel, esto pase mucho menos — el precio de Walkasse de todas formas
+// nunca se aplica solo (hace falta pulsar "Actualizar precio" a mano), así
+// que estar algo más desactualizado unos minutos no tiene coste real.
+const LIVE_FEED_CACHE_TTL_MS = 10 * 60 * 1000;
 // Mismo tamaño de trozo que CHUNK_COLLECTION (ver más abajo) — el feed de
 // Walkasse completo (no solo lo marcado para la web) es demasiado grande
 // para un único documento de Firestore (1 MiB), que es justo por lo que la
