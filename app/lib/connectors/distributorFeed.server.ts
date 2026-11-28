@@ -190,6 +190,14 @@ export type SelectionConfig = {
   selectedEans: string[];
   updatedAt: string;
   updatedBy: string;
+  // EANs seleccionados que en algún momento se vieron conectados a
+  // Shopify — para poder distinguir "seleccionado pero todavía no creado"
+  // (se sigue proponiendo crear, es lo normal) de "estaba conectado y ha
+  // desaparecido de Shopify" (alguien lo borró — ver
+  // pruneDeletedFromSelection, que usa esto para desmarcarlo solo en vez
+  // de volver a ofrecerlo como si fuera nuevo). Opcional porque las
+  // selecciones guardadas antes de añadir esto no lo tienen.
+  everConnectedEans?: string[];
 };
 
 export async function getSelection(env: Env, supplierId: string): Promise<SelectionConfig | null> {
@@ -201,12 +209,59 @@ export async function saveSelection(
   supplierId: string,
   selectedEans: string[],
   updatedBy: string,
+  everConnectedEans?: string[],
 ): Promise<void> {
   await setDoc(env, SELECTION_COLLECTION, supplierId, {
     supplierId,
     selectedEans,
     updatedAt: new Date().toISOString(),
     updatedBy,
+    ...(everConnectedEans ? {everConnectedEans} : {}),
   });
+}
+
+/**
+ * Si un EAN seleccionado estuvo conectado a Shopify alguna vez y ya no lo
+ * está, es que alguien lo ha eliminado de verdad (no que todavía no se ha
+ * creado) — se quita solo de la selección en vez de seguir proponiéndolo
+ * para "crear" como si fuera un producto nuevo. Se llama desde el loader
+ * del panel, con el catálogo de Shopify ya en mano; si detecta algo que
+ * limpiar (o nuevas conexiones que recordar para la próxima vez), lo
+ * guarda — si no, no escribe nada.
+ */
+export async function pruneDeletedFromSelection(
+  env: Env,
+  supplierId: string,
+  selection: SelectionConfig,
+  currentlyConnectedEans: Set<string>,
+): Promise<{selectedEans: Set<string>; removedEans: string[]}> {
+  const everConnected = new Set(selection.everConnectedEans ?? []);
+  const savedEans = new Set(selection.selectedEans);
+  const removedEans: string[] = [];
+
+  for (const ean of savedEans) {
+    if (everConnected.has(ean) && !currentlyConnectedEans.has(ean)) {
+      removedEans.push(ean);
+    }
+  }
+  for (const ean of removedEans) savedEans.delete(ean);
+
+  const nextEverConnected = new Set(everConnected);
+  for (const ean of savedEans) {
+    if (currentlyConnectedEans.has(ean)) nextEverConnected.add(ean);
+  }
+
+  const everConnectedChanged = nextEverConnected.size !== everConnected.size;
+  if (removedEans.length > 0 || everConnectedChanged) {
+    await saveSelection(
+      env,
+      supplierId,
+      Array.from(savedEans),
+      removedEans.length > 0 ? 'sistema (producto eliminado de Shopify)' : selection.updatedBy,
+      Array.from(nextEverConnected),
+    );
+  }
+
+  return {selectedEans: savedEans, removedEans};
 }
 

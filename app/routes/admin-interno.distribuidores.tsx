@@ -9,6 +9,7 @@ import {
   getSelection,
   saveSelection,
   listDistributorSyncHistory,
+  pruneDeletedFromSelection,
   type DistributorProduct,
 } from '~/lib/connectors/distributorFeed.server';
 import {
@@ -67,12 +68,20 @@ export async function loader({request, context}: Route.LoaderArgs) {
     getShopifyCatalogByBarcode(context.env),
   ]);
 
-  const savedEans = new Set(selection?.selectedEans ?? []);
   // Productos cuyo EAN ya existe en Shopify — para Walkasse esto es "ya se
   // sincroniza" por el mecanismo de siempre (ver /admin-interno/proveedores),
   // así que no hace falta marcarlos aquí: se muestran ya conectados en vez
   // de pedir que se seleccionen.
   const connectedEans = new Set(allProducts.filter((p) => catalog.has(p.ean)).map((p) => p.ean));
+  // Si un EAN seleccionado estuvo conectado a Shopify alguna vez y ya no
+  // lo está, es que alguien lo ha eliminado de verdad — se quita solo de
+  // la selección en vez de seguir proponiéndolo para "crear" como si
+  // fuera un producto nuevo (ver pruneDeletedFromSelection). Si todavía
+  // no se había creado nunca, sigue marcado y se sigue proponiendo crear
+  // — eso es lo normal, no un borrado.
+  const savedEans = selection
+    ? (await pruneDeletedFromSelection(context.env, supplierId, selection, connectedEans)).selectedEans
+    : new Set<string>();
   // Antes de guardar nada para este proveedor, un producto ya conectado
   // sale marcado por defecto (tiene sentido: ya está en la tienda). Pero
   // en cuanto se ha guardado una vez, esa elección manual es la que
