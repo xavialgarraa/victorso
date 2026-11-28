@@ -523,6 +523,28 @@ export type ChatProductSearchQuery = {
   };
 };
 
+export type ChatProductByHandleQueryVariables = StorefrontAPI.Exact<{
+  handle: StorefrontAPI.Scalars['String']['input'];
+  country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
+  language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
+}>;
+
+export type ChatProductByHandleQuery = {
+  product?: StorefrontAPI.Maybe<
+    Pick<StorefrontAPI.Product, 'title' | 'vendor' | 'description'> & {
+      priceRange: {
+        minVariantPrice: Pick<StorefrontAPI.MoneyV2, 'amount' | 'currencyCode'>;
+      };
+      featuredImage?: StorefrontAPI.Maybe<
+        Pick<StorefrontAPI.Image, 'url' | 'altText'>
+      >;
+      selectedOrFirstAvailableVariant?: StorefrontAPI.Maybe<
+        Pick<StorefrontAPI.ProductVariant, 'availableForSale'>
+      >;
+    }
+  >;
+};
+
 export type HomeHeroLinkedProductsQueryVariables = StorefrontAPI.Exact<{
   query: StorefrontAPI.Scalars['String']['input'];
   country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
@@ -1985,6 +2007,10 @@ interface GeneratedQueryTypes {
   '#graphql\n  query ChatProductSearch($term: String!, $first: Int!, $country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    search(query: $term, types: [PRODUCT], first: $first, unavailableProducts: LAST) {\n      nodes {\n        ... on Product {\n          title\n          handle\n          vendor\n          description(truncateAt: 300)\n          priceRange {\n            minVariantPrice {\n              amount\n              currencyCode\n            }\n          }\n          featuredImage {\n            url(transform: {maxWidth: 200})\n            altText\n          }\n          selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n            availableForSale\n          }\n        }\n      }\n    }\n  }\n': {
     return: ChatProductSearchQuery;
     variables: ChatProductSearchQueryVariables;
+  };
+  '#graphql\n  query ChatProductByHandle($handle: String!, $country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    product(handle: $handle) {\n      title\n      vendor\n      description(truncateAt: 300)\n      priceRange {\n        minVariantPrice {\n          amount\n          currencyCode\n        }\n      }\n      featuredImage {\n        url(transform: {maxWidth: 200})\n        altText\n      }\n      selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n        availableForSale\n      }\n    }\n  }\n': {
+    return: ChatProductByHandleQuery;
+    variables: ChatProductByHandleQueryVariables;
   };
   '#graphql\n  query HomeHeroLinkedProducts($query: String!, $country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 20, query: $query) {\n      nodes {\n        handle\n        vendor\n        description(truncateAt: 140)\n        priceRange { minVariantPrice { amount currencyCode } }\n        compareAtPriceRange { minVariantPrice { amount } }\n        selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n          id\n          availableForSale\n        }\n      }\n    }\n  }\n': {
     return: HomeHeroLinkedProductsQuery;
