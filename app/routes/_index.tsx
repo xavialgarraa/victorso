@@ -408,6 +408,9 @@ export default function Homepage() {
         <div className="container">
           <div className="section__head">
             <h2>{t('brandsLabel')}</h2>
+            <Link to="/marcas">
+              {t('viewAllBrands')} <Icon name="arrowRight" />
+            </Link>
           </div>
         </div>
         <BrandsTicker />
