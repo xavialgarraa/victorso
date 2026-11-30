@@ -638,17 +638,6 @@ export default function AdminProveedores() {
               </div>
             </div>
 
-            <h3 style={{marginTop: 20}}>Por categoría real (asignada por IA)</h3>
-            <ul style={{fontSize: '.85rem', paddingLeft: 20}}>
-              {Object.entries(stelorderSummary.byCategory)
-                .sort((a, b) => b[1] - a[1])
-                .map(([cat, count]) => (
-                  <li key={cat}>
-                    {cat}: {count}
-                  </li>
-                ))}
-            </ul>
-
             {stelorderSummary.toUpdateStock.length > 0 && (
               <>
                 <h3 style={{marginTop: 20}}>Actualizar stock ({stelorderSummary.toUpdateStock.length})</h3>
@@ -729,12 +718,14 @@ export default function AdminProveedores() {
             {stelorderSummary.toCreate.length > 0 && (
               <>
                 <h3 style={{marginTop: 24}}>Crear productos nuevos ({stelorderSummary.toCreate.length})</h3>
+                <p className="admin-hint">
+                  Se crean sin categoría — hay que organizarlos a mano en Productos → Colecciones (ver CATEGORIAS.md).
+                </p>
                 <div className="admin-scroll" style={{maxHeight: 240}}>
                   <table className="admin-table">
                     <thead>
                       <tr>
                         <th>Producto</th>
-                        <th>Categoría</th>
                         <th>Precio</th>
                         <th>Stock</th>
                       </tr>
@@ -743,7 +734,6 @@ export default function AdminProveedores() {
                       {stelorderSummary.toCreate.slice(0, 200).map((r) => (
                         <tr key={r.product.barcode}>
                           <td>{r.product.name}</td>
-                          <td>{r.category}</td>
                           <td>{r.product.salesPriceWithTax.toFixed(2)}€</td>
                           <td>{r.product.realStock}</td>
                         </tr>

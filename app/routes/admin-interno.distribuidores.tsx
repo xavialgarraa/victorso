@@ -991,12 +991,14 @@ export default function AdminDistribuidores() {
             {summary.toCreate.length > 0 ? (
               <>
                 <h3 style={{marginTop: 24}}>Crear productos nuevos ({summary.toCreate.length})</h3>
+                <p className="admin-hint">
+                  Se crean sin categoría — hay que organizarlos a mano en Productos → Colecciones (ver CATEGORIAS.md).
+                </p>
                 <div className="admin-scroll" style={{maxHeight: 280}}>
                   <table className="admin-table">
                     <thead>
                       <tr>
                         <th>Producto</th>
-                        <th>Categoría (IA)</th>
                         <th>Marca</th>
                         <th>Precio</th>
                         <th>Stock</th>
@@ -1006,7 +1008,6 @@ export default function AdminDistribuidores() {
                       {summary.toCreate.slice(0, 200).map((r) => (
                         <tr key={r.product.ean}>
                           <td>{r.product.title}</td>
-                          <td>{r.category}</td>
                           <td>{r.product.brand || '—'}</td>
                           <td>{r.product.price.toFixed(2)}€</td>
                           <td>{r.product.stock}</td>

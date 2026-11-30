@@ -2,7 +2,36 @@
 
 Notas sobre cómo se comporta el sistema de categorías (mega-menú, home,
 páginas de categoría) cuando cambia el catálogo en Shopify. Escrito el
-2026-11-18, ampliado el 2026-11-28 con la guía paso a paso de abajo.
+2026-11-18, ampliado el 2026-11-28 con la guía paso a paso de abajo, y el
+2026-11-30 con el cambio de abajo (quitar la IA de categorizar).
+
+## Cambio importante (2026-11-30): ya no hay IA decidiendo categorías
+
+Antes, cuando se creaba un producto desde StelOrder o un distribuidor, una
+IA adivinaba una categoría y el producto se metía solo en una colección a
+partir de esa adivinanza. Esto generaba líos: la IA metía el producto en
+una colección "de tipo" (p. ej. "Accesorios y Cables") que **no forma
+parte del menú real de la web** ni de ninguna de las categorías/
+subcategorías de verdad — así que el producto quedaba "categorizado" de
+cara al sistema pero invisible/mal ubicado de cara a la tienda, y luego no
+había forma sencilla de saber que estaba ahí.
+
+**Ahora ya no pasa.** Todo producto nuevo (venga de StelOrder, de un
+distribuidor, o se cree a mano en `/admin-interno/crear-producto`) se crea
+**sin categoría**, y Víctor es quien decide siempre dónde va, a mano,
+siguiendo el paso 1 de la guía de abajo. La única excepción es la marca
+Pioneer DJ/AlphaTheta, que se sigue metiendo sola en su colección de marca
+porque es un dato exacto (el fabricante), no una adivinanza.
+
+**Pendiente de revisar (herencia de cuando la IA sí categorizaba):** hay
+10 colecciones antiguas que la IA fue creando/rellenando y que **no
+están enganchadas al menú "Categorías"** (no se ven en la web desde
+ningún sitio navegable), pero tienen productos reales dentro:
+Reproductores DJ (14), Altavoces (19), Auriculares (4), Flight Cases y
+Bolsas (128), Sistemas All-in-One (1). Vale la pena que Víctor las revise
+una vez (Productos → Colecciones → buscar cada nombre) y mueva esos
+productos a su subcategoría real del menú — mientras no lo haga, esos
+productos simplemente no aparecen navegando la web normal.
 
 ## Cómo modificar todo desde Shopify (paso a paso)
 
@@ -45,30 +74,22 @@ redesplieguemos nada — se ve en la web en cuanto se guarda en Shopify
    - En **Contenido → Menús**, añadirla como hijo directo de
      "Categorías" (al mismo nivel que "Zona DJ", "Cables", etc.), y
      luego sus subcategorías como hijos de ella (como el paso 2).
-   - Desde el `2026-11-27` esto es **el único paso** — la IA que
-     clasifica productos nuevos de los distribuidores (Zentralmedia,
-     Midwich, Walkasse) lee ella sola la lista de categorías
-     principales de este mismo menú en cada sincronización, así que
-     empieza a poder clasificar en la categoría nueva sin que nadie
-     toque código.
+   - Esto es **el único paso** — no hay ninguna lista en código que
+     haya que tocar aparte (ver el cambio del 2026-11-30 más arriba:
+     ya no hay IA que necesite conocer las categorías para clasificar).
 
 4. **Reordenar** una categoría/subcategoría: se arrastra directamente
    en **Contenido → Menús** — se ve en el orden nuevo en la web sin
    nada más.
 
-5. **Renombrar una categoría/subcategoría.** ⚠️ A diferencia de los
-   puntos anteriores, esto SÍ tiene una trampa si es una de las 7
-   categorías principales (las que usa la IA de distribuidores): hay
-   que renombrar **el título del ítem en el menú** (lo que ve el
-   cliente) **y el título de su colección en Shopify** (Productos →
-   Colecciones) **a la vez, al mismo texto**. Si se renombra solo uno
-   de los dos, la próxima vez que se cree un producto nuevo desde un
-   distribuidor en esa categoría, el sistema no encontrará la colección
-   existente (busca por el nombre que ve en el menú) y creará una
-   colección duplicada con el nombre nuevo — quedaría la categoría
-   "partida en dos" sin que se note hasta pasado un tiempo. Para
-   subcategorías normales (no una de las 7 principales) no hay este
-   riesgo — renombra solo el menú y ya está.
+5. **Renombrar una categoría/subcategoría**: se puede renombrar solo el
+   ítem del menú (lo que ve el cliente) sin miedo a que se "parta" nada,
+   siempre que la colección que enlaza siga siendo la misma (el menú
+   apunta a la colección por enlace, no por nombre). Si además se quiere
+   que el nombre de la colección en Shopify coincida (por orden, no es
+   obligatorio), se puede renombrar también sin problema — ya no hay
+   ninguna IA que busque colecciones por título exacto, así que no hay
+   riesgo de que se cree una duplicada por esto.
 
 ## Se actualiza solo (sin tocar código ni volver a desplegar)
 
@@ -99,15 +120,8 @@ redesplieguemos nada — se ve en la web en cuanto se guarda en Shopify
   nivel de "Zona DJ" o "Cables"): sigue haciendo falta crear su
   colección "bare" en Shopify y darla de alta como hijo de "Categorías"
   en el menú de Navegación — eso es una decisión de estructura, no algo
-  que Shopify pueda inventarse solo. Lo que **ya NO hace falta** es
-  tocar código aparte: la lista de categorías que usa la IA para
-  clasificar productos nuevos de distribuidores
-  (`distributorCategories.server.ts`) se lee del propio menú
-  "Categorías" en cada sincronización, no de una lista duplicada a
-  mano — editar el menú en Shopify Admin es ahora el único paso.
-  (La lista de StelOrder, `stelorderCategories.server.ts`, es un
-  sistema aparte — categoriza por TIPO de producto, no por grupo
-  principal, y sigue siendo una lista propia en código a propósito.)
+  que Shopify pueda inventarse solo. No hace falta tocar código aparte
+  para esto.
 
 ## Por qué algunas categorías no muestran productos todavía
 
@@ -121,3 +135,13 @@ sale con pocos productos o ninguno (como "Iluminación", vacía del
 todo), es porque sus subcategorías todavía no tienen producto asignado
 en Shopify, no un error de la web. En cuanto se les asigne, aparecen
 solas.
+
+## Dónde tocar si un icono no coincide
+
+El icono genérico que se adivina por nombre para cada subcategoría sin
+foto propia está en `app/lib/categoryIcons.ts` — una lista de palabras
+clave (p.ej. "altavoz" → icono de altavoz). Si una subcategoría nueva
+sale con el icono genérico de etiqueta por defecto, es que su nombre no
+coincide con ninguna palabra clave de esa lista — se puede ampliar sin
+tocar nada más. (Subirle una foto propia en `/admin-interno/categorias`
+siempre tiene prioridad sobre el icono adivinado.)

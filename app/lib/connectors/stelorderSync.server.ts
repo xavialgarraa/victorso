@@ -4,11 +4,7 @@ import {
   isMarkedForWeb,
   type StelOrderProduct,
 } from '~/lib/connectors/stelorder.server';
-import {
-  classifyStelOrderProducts,
-  STELORDER_CATEGORY_TAXONOMY,
-  type StelOrderCategory,
-} from '~/lib/connectors/stelorderCategories.server';
+import {classifyStelOrderProducts, type StelOrderCategory} from '~/lib/connectors/stelorderCategories.server';
 import {getStelOrderDescription} from '~/lib/connectors/stelorderDescriptions.server';
 import {normalizeVendorName} from '~/lib/brands';
 import {getImportedStelOrderIds, markStelOrderImported} from '~/lib/connectors/stelorderImports.server';
@@ -40,6 +36,10 @@ export type StelOrderSyncRow =
   | {
       status: 'to-create';
       product: StelOrderProduct;
+      // Solo se usa como contexto para que la IA escriba mejor la
+      // descripción (ver stelorderDescriptions.server.ts) — ya NO decide
+      // en qué colección/categoría de la web entra el producto. Víctor lo
+      // categoriza siempre a mano después de crearlo (ver CATEGORIAS.md).
       category: StelOrderCategory;
     }
   | {
@@ -76,7 +76,6 @@ export type StelOrderSyncSummary = {
   // automática de distinguir los dos casos, revisar antes de aplicar.
   priceChanges: StelOrderPriceChange[];
   unchanged: number;
-  byCategory: Record<string, number>;
 };
 
 /**
@@ -104,11 +103,9 @@ export async function buildStelOrderSyncSummary(env: Env): Promise<StelOrderSync
   const toUpdateStock: StelOrderSyncSummary['toUpdateStock'] = [];
   const priceChanges: StelOrderSyncSummary['priceChanges'] = [];
   let unchanged = 0;
-  const byCategory: Record<string, number> = {};
 
   for (const product of eligible) {
     const category = categories.get(product.id) ?? 'Otros';
-    byCategory[category] = (byCategory[category] ?? 0) + 1;
 
     const catalogVariant = catalog.get(product.barcode);
     if (catalogVariant) {
@@ -170,7 +167,6 @@ export async function buildStelOrderSyncSummary(env: Env): Promise<StelOrderSync
     toUpdateStock,
     priceChanges,
     unchanged,
-    byCategory,
   };
 }
 
@@ -213,12 +209,16 @@ export async function applyStelOrderCreations(
 
   for (const {product, category} of batch) {
     try {
-      const typeCollectionId = await getOrCreateCollection(env, category, collectionCache);
       const rawVendor = (product.categoryId && categoryNames.get(product.categoryId)) || 'Victor So Professional';
       const vendor = normalizeVendorName(rawVendor);
       const description = await getStelOrderDescription(env, product, category, vendor);
 
-      const collectionIds = [typeCollectionId];
+      // Ya no se añade a ninguna colección por categoría (eso decidía la
+      // IA) — el producto se crea sin categorizar y Víctor lo organiza él
+      // a mano en Shopify (ver CATEGORIAS.md). La única colección
+      // automática que queda es la de marca, que es un match exacto por
+      // fabricante, no una clasificación adivinada.
+      const collectionIds: string[] = [];
       const brandCollectionTitle = BRAND_COLLECTION_BY_VENDOR[vendor];
       if (brandCollectionTitle) {
         collectionIds.push(await getOrCreateCollection(env, brandCollectionTitle, collectionCache));
@@ -234,8 +234,8 @@ export async function applyStelOrderCreations(
         stock: product.realStock,
         images: product.images,
         collectionIds,
-        productType: category,
-        taxonomyCategoryId: STELORDER_CATEGORY_TAXONOMY[category],
+        productType: '',
+        taxonomyCategoryId: null,
       });
 
       if (product.realStock > 0) {

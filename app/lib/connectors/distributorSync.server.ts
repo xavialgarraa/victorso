@@ -11,7 +11,6 @@ import {buildProductDescriptionHtml} from '~/lib/productDescriptionTemplate';
 import {
   applyStockChanges,
   createShopifyProduct,
-  getOrCreateCollection,
   getPrimaryLocationId,
   getShopifyCatalogByBarcode,
   type CatalogVariant,
@@ -140,11 +139,14 @@ export async function applyDistributorCreations(
   if (batch.length === 0) return {created, errors};
 
   const locationId = await getPrimaryLocationId(env);
-  const collectionCache = new Map<string, string>();
 
   for (const {product, category} of batch) {
     try {
-      const collectionIds = category === 'Otros' ? [] : [await getOrCreateCollection(env, category, collectionCache)];
+      // "category" ya no decide la colección — solo se usa como contexto
+      // para que la IA escriba mejor la descripción (ver más abajo).
+      // Víctor categoriza siempre a mano en Shopify después de crear el
+      // producto (ver CATEGORIAS.md).
+      const collectionIds: string[] = [];
       const vendor = normalizeVendorName(product.brand || 'Victor So Professional');
 
       // Antes se usaba el texto del distribuidor tal cual (a veces muy
@@ -168,7 +170,7 @@ export async function applyDistributorCreations(
         stock: product.stock,
         images: product.imageUrl ? [product.imageUrl] : [],
         collectionIds,
-        productType: category,
+        productType: '',
         taxonomyCategoryId: null,
       });
 

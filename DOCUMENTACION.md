@@ -72,9 +72,10 @@ automatización vive en un **Cloudflare Worker separado**:
 - Nombre del Worker: `victorso-sync-cron`
 - Cuenta Cloudflare: `Victorsodev@gmail.com`
 - URL del Worker (para lanzarlo a mano): https://victorso-sync-cron.victorso.workers.dev
-- Horario: dos veces al día, **6:00 y 14:00 UTC** (7-8h y 15-16h hora
-  España según horario de verano/invierno) — editable en
-  `cron-worker/wrangler.toml`
+- Horario: una vez por noche, **3:27 UTC** (misma franja que el cron de
+  FTP de distribuidores, 3:17 UTC, con 10 min de margen) — así todos los
+  avisos de la noche están listos antes de que nadie entre por la mañana.
+  Editable en `cron-worker/wrangler.toml`
 - Llama a `POST https://victorso.es/api/sync-trigger` con
   `Authorization: Bearer <SYNC_TRIGGER_SECRET>`
 - StelOrder/Walkasse: solo actualiza **stock**, nunca precio (igual que el
