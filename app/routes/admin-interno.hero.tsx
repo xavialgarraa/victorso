@@ -467,8 +467,9 @@ function SlideFields({
               <input type="text" name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div>
-              <label>Texto del botón</label>
+              <label>Texto del botón (opcional)</label>
               <input type="text" name="cta" value={cta} onChange={(e) => setCta(e.target.value)} />
+              <p className="admin-hint" style={{margin: '2px 0 0'}}>Vacío = sin botón, pero el título y la foto siguen llevando al enlace de arriba.</p>
             </div>
             <div>
               <label>Estilo del botón</label>
@@ -511,7 +512,7 @@ function SlideFields({
                     )}
                   </div>
                 )}
-                <span className={`btn ${ctaClass}`}>{cta || 'Botón'}</span>
+                {cta && <span className={`btn ${ctaClass}`}>{cta}</span>}
               </div>
             </>
           )}
@@ -539,10 +540,11 @@ export default function AdminHero() {
     <AdminShell user={user} wide>
       <h1>Hero de la home</h1>
       <p style={{color: 'var(--text-muted)', fontSize: '.9rem', maxWidth: 640}}>
-        Las dos carátulas grandes de la portada. Cada lado tiene su propio carrusel — puedes añadir varias fotos
-        por lado, el orden lo decide el número de "Orden" (menor va primero). El enlace puede ser interno (ej.{' '}
+        El carrusel grande de la portada — un único carrusel, aunque por dentro cada slide sigue siendo
+        "izquierda" o "derecha" (decide en qué mitad del orden entra). Puedes añadir varias fotos, el orden lo
+        decide el número de "Orden" (menor va primero). El enlace puede ser interno (ej.{' '}
         <code>/blogs/noticias/mi-articulo</code> para llevar a una entrada del blog) o externo marcando "Enlace
-        externo".
+        externo". El botón es opcional — déjalo vacío si solo quieres foto + texto.
       </p>
 
       <datalist id="hero-products-list">

@@ -9,6 +9,11 @@ import {getDistributorProducts} from '~/lib/connectors/distributorFeed.server';
 import {buildDistributorSyncSummary} from '~/lib/connectors/distributorSync.server';
 import {safeCompare} from '~/lib/safeCompare.server';
 import {sendSyncFailureEmail, sendPriceChangesPendingEmail, sendDistributorPriceWatchEmail} from '~/lib/email.server';
+import {
+  applyPriceWatchDecisions,
+  decidePriceWatchNotifications,
+  listPriceWatchStates,
+} from '~/lib/priceWatchState.server';
 
 // Los dos distribuidores que solo hablan FTP (ver scripts/supplier-feeds/,
 // corren en el runner self-hosted con IP fija de Oracle) — a diferencia de
@@ -178,8 +183,29 @@ export async function action({request, context}: Route.ActionArgs) {
     try {
       const products = await getDistributorProducts(context.env, id);
       const summary = await buildDistributorSyncSummary(context.env, id, products, null, {skipCategoryClassification: true});
-      const increases = summary.toUpdatePrice.filter((r) => r.priceTo > r.priceFrom);
-      const decreases = summary.toUpdatePrice.filter((r) => r.priceTo < r.priceFrom);
+
+      // Sin esto, el aviso compararía cada noche el precio de HOY del
+      // distribuidor contra el de Shopify — y si Víctor decide no tocar
+      // el precio, ese mismo hueco generaría un correo idéntico cada
+      // noche para siempre. decidePriceWatchNotifications compara contra
+      // el precio del distribuidor la última vez que se avisó: si no ha
+      // cambiado, es un recordatorio (hasta PRICE_WATCH_GRACE_DAYS días)
+      // y después se silencia solo, asumiendo que ya ha decidido no
+      // cambiarlo.
+      const now = new Date();
+      const priceWatchItems = summary.toUpdatePrice.map((r) => ({
+        ean: r.product.ean,
+        priceFrom: r.priceFrom,
+        priceTo: r.priceTo,
+      }));
+      const priceWatchStates = await listPriceWatchStates(context.env, id);
+      const decisions = decidePriceWatchNotifications(priceWatchItems, priceWatchStates, now);
+      const decisionByEan = new Map(decisions.map((d) => [d.ean, d]));
+      await applyPriceWatchDecisions(context.env, id, priceWatchItems, decisions, priceWatchStates, now);
+
+      const toNotify = summary.toUpdatePrice.filter((r) => decisionByEan.get(r.product.ean)?.action !== 'silence');
+      const increases = toNotify.filter((r) => r.priceTo > r.priceFrom);
+      const decreases = toNotify.filter((r) => r.priceTo < r.priceFrom);
 
       await logSyncRun(context.env, {
         supplierId: id,
@@ -197,16 +223,21 @@ export async function action({request, context}: Route.ActionArgs) {
         pendingPriceChanges: summary.toUpdatePrice.length,
         errors: [],
         details: {
-          changed: summary.toUpdatePrice.map((r) => ({
-            ean: r.product.ean,
-            title: r.catalogVariant.title || r.product.title,
-            sku: r.product.sku,
-            supplierRef: r.product.sku,
-            stockFrom: null,
-            stockTo: null,
-            priceFrom: r.priceFrom,
-            priceTo: r.priceTo,
-          })),
+          changed: summary.toUpdatePrice.map((r) => {
+            const decision = decisionByEan.get(r.product.ean);
+            return {
+              ean: r.product.ean,
+              title: r.catalogVariant.title || r.product.title,
+              sku: r.product.sku,
+              supplierRef: r.product.sku,
+              stockFrom: null,
+              stockTo: null,
+              priceFrom: r.priceFrom,
+              priceTo: r.priceTo,
+              priceYesterday: decision?.action === 'notify-new' ? null : decision?.distributorPriceYesterday ?? null,
+              notifyStatus: decision?.action,
+            };
+          }),
           unchanged: [],
           unmatched: [],
           priceWarnings: [],
@@ -220,13 +251,26 @@ export async function action({request, context}: Route.ActionArgs) {
         watchOnly: true,
         priceIncreases: increases.length,
         priceDecreases: decreases.length,
+        silenced: summary.toUpdatePrice.length - toNotify.length,
       });
 
-      if (summary.toUpdatePrice.length > 0) {
+      if (toNotify.length > 0) {
         await sendDistributorPriceWatchEmail(context.env, {
           supplierName: name,
-          increases: increases.map((r) => ({title: r.catalogVariant.title, priceFrom: r.priceFrom, priceTo: r.priceTo})),
-          decreases: decreases.map((r) => ({title: r.catalogVariant.title, priceFrom: r.priceFrom, priceTo: r.priceTo})),
+          increases: increases.map((r) => ({
+            title: r.catalogVariant.title,
+            priceFrom: r.priceFrom,
+            priceTo: r.priceTo,
+            priceYesterday: decisionByEan.get(r.product.ean)?.distributorPriceYesterday ?? null,
+            isNew: decisionByEan.get(r.product.ean)?.action === 'notify-new',
+          })),
+          decreases: decreases.map((r) => ({
+            title: r.catalogVariant.title,
+            priceFrom: r.priceFrom,
+            priceTo: r.priceTo,
+            priceYesterday: decisionByEan.get(r.product.ean)?.distributorPriceYesterday ?? null,
+            isNew: decisionByEan.get(r.product.ean)?.action === 'notify-new',
+          })),
           adminUrl: distributorAdminUrl,
         }).catch((e) => console.error('[api/sync-trigger]', id, 'price-watch email', e));
       }

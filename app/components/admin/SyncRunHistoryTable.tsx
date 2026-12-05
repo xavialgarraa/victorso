@@ -165,6 +165,15 @@ function RunDetails({run}: {run: SyncRunLog}) {
                           <span style={{fontWeight: 600, color: row.priceTo > row.priceFrom ? '#b05a00' : '#16743a'}}>
                             ({row.priceTo > row.priceFrom ? '↑ sube' : '↓ baja'})
                           </span>
+                          {row.notifyStatus && (
+                            <div style={{marginTop: 4, fontSize: '.74rem', color: 'var(--text-muted)'}}>
+                              {row.notifyStatus === 'notify-new' && 'Precio nuevo del distribuidor hoy'}
+                              {row.notifyStatus === 'notify-reminder' &&
+                                `Sin cambios desde el aviso anterior (distribuidor ya en ${row.priceYesterday?.toFixed(2)}€) — recordatorio`}
+                              {row.notifyStatus === 'silence' &&
+                                'Mismo hueco de hace más de una semana — ya no avisa por correo'}
+                            </div>
+                          )}
                           {run.supplierId === 'stelorder-sku' ? (
                             <SyncRunPriceActions
                               intent="stelorder-sku-apply-single-price"

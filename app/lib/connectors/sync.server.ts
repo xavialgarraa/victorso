@@ -195,6 +195,14 @@ export type SyncRunDetails = {
     priceFrom: number | null;
     priceTo: number | null;
     priceWarning?: string;
+    // Solo para la vigilancia de precio de distribuidores (Zentralmedia,
+    // Midwich) — ver priceWatchState.server.ts. priceYesterday es el
+    // precio que tenía el distribuidor en la pasada anterior (null si es
+    // la primera vez que se ve este hueco); notifyStatus dice si ESTE
+    // cambio concreto generó correo o se silenció por llevar demasiados
+    // días abierto sin que Víctor decida.
+    priceYesterday?: number | null;
+    notifyStatus?: 'notify-new' | 'notify-reminder' | 'silence';
   }>;
   unchanged: Array<{ean: string; title: string; sku: string}>;
   unmatched: Array<{ean: string; referencia: string}>;

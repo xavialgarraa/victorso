@@ -735,7 +735,8 @@ export type HomeCollectionsQuery = {
 };
 
 export type AdminCategoriesQueryVariables = StorefrontAPI.Exact<{
-  [key: string]: never;
+  country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
+  language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
 }>;
 
 export type AdminCategoriesQuery = {
@@ -752,16 +753,90 @@ export type AdminCategoriesQuery = {
       }
     >;
   };
+  menu?: StorefrontAPI.Maybe<
+    Pick<StorefrontAPI.Menu, 'id'> & {
+      items: Array<
+        Pick<
+          StorefrontAPI.MenuItem,
+          'id' | 'resourceId' | 'tags' | 'title' | 'type' | 'url'
+        > & {
+          items: Array<
+            Pick<
+              StorefrontAPI.MenuItem,
+              'id' | 'resourceId' | 'tags' | 'title' | 'type' | 'url'
+            > & {
+              items: Array<
+                Pick<
+                  StorefrontAPI.MenuItem,
+                  'id' | 'resourceId' | 'tags' | 'title' | 'type' | 'url'
+                >
+              >;
+            }
+          >;
+        }
+      >;
+    }
+  >;
+};
+
+export type AdminCategoriesProductsQueryVariables = StorefrontAPI.Exact<{
+  country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
+  language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
+}>;
+
+export type AdminCategoriesProductsQuery = {
+  products: {
+    nodes: Array<
+      Pick<StorefrontAPI.Product, 'handle' | 'title' | 'vendor'> & {
+        featuredImage?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Image, 'url'>>;
+      }
+    >;
+  };
+};
+
+export type AdminCategoryCoverProductImageQueryVariables = StorefrontAPI.Exact<{
+  handle: StorefrontAPI.Scalars['String']['input'];
+}>;
+
+export type AdminCategoryCoverProductImageQuery = {
+  product?: StorefrontAPI.Maybe<{
+    featuredImage?: StorefrontAPI.Maybe<Pick<StorefrontAPI.Image, 'url'>>;
+  }>;
 };
 
 export type AdminCollectionsForBannersQueryVariables = StorefrontAPI.Exact<{
-  [key: string]: never;
+  country?: StorefrontAPI.InputMaybe<StorefrontAPI.CountryCode>;
+  language?: StorefrontAPI.InputMaybe<StorefrontAPI.LanguageCode>;
 }>;
 
 export type AdminCollectionsForBannersQuery = {
   collections: {
     nodes: Array<Pick<StorefrontAPI.Collection, 'id' | 'handle' | 'title'>>;
   };
+  menu?: StorefrontAPI.Maybe<
+    Pick<StorefrontAPI.Menu, 'id'> & {
+      items: Array<
+        Pick<
+          StorefrontAPI.MenuItem,
+          'id' | 'resourceId' | 'tags' | 'title' | 'type' | 'url'
+        > & {
+          items: Array<
+            Pick<
+              StorefrontAPI.MenuItem,
+              'id' | 'resourceId' | 'tags' | 'title' | 'type' | 'url'
+            > & {
+              items: Array<
+                Pick<
+                  StorefrontAPI.MenuItem,
+                  'id' | 'resourceId' | 'tags' | 'title' | 'type' | 'url'
+                >
+              >;
+            }
+          >;
+        }
+      >;
+    }
+  >;
 };
 
 export type AdminDescriptionProductsQueryVariables = StorefrontAPI.Exact<{
@@ -2028,11 +2103,19 @@ interface GeneratedQueryTypes {
     return: HomeCollectionsQuery;
     variables: HomeCollectionsQueryVariables;
   };
-  '#graphql\n  query AdminCategories {\n    collections(first: 30, sortKey: TITLE) {\n      nodes {\n        id\n        handle\n        title\n        products(first: 1) {\n          nodes { featuredImage { url } }\n        }\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment MenuItem on MenuItem {\n    id\n    resourceId\n    tags\n    title\n    type\n    url\n  }\n  fragment GrandchildMenuItem on MenuItem {\n    ...MenuItem\n  }\n  fragment ChildMenuItem on MenuItem {\n    ...MenuItem\n    items {\n      ...GrandchildMenuItem\n    }\n  }\n  fragment ParentMenuItem on MenuItem {\n    ...MenuItem\n    items {\n      ...ChildMenuItem\n    }\n  }\n  fragment Menu on Menu {\n    id\n    items {\n      ...ParentMenuItem\n    }\n  }\n\n  query AdminCategories($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    collections(first: 60, sortKey: TITLE) {\n      nodes {\n        id\n        handle\n        title\n        products(first: 1) {\n          nodes { featuredImage { url } }\n        }\n      }\n    }\n    menu(handle: "main-menu") {\n      ...Menu\n    }\n  }\n': {
     return: AdminCategoriesQuery;
     variables: AdminCategoriesQueryVariables;
   };
-  '#graphql\n  query AdminCollectionsForBanners {\n    collections(first: 100, sortKey: TITLE) {\n      nodes { id handle title }\n    }\n  }\n': {
+  '#graphql\n  query AdminCategoriesProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 250, sortKey: TITLE) {\n      nodes { handle title vendor featuredImage { url } }\n    }\n  }\n': {
+    return: AdminCategoriesProductsQuery;
+    variables: AdminCategoriesProductsQueryVariables;
+  };
+  '#graphql\n            query AdminCategoryCoverProductImage($handle: String!) {\n              product(handle: $handle) { featuredImage { url } }\n            }\n          ': {
+    return: AdminCategoryCoverProductImageQuery;
+    variables: AdminCategoryCoverProductImageQueryVariables;
+  };
+  '#graphql\n  #graphql\n  fragment MenuItem on MenuItem {\n    id\n    resourceId\n    tags\n    title\n    type\n    url\n  }\n  fragment GrandchildMenuItem on MenuItem {\n    ...MenuItem\n  }\n  fragment ChildMenuItem on MenuItem {\n    ...MenuItem\n    items {\n      ...GrandchildMenuItem\n    }\n  }\n  fragment ParentMenuItem on MenuItem {\n    ...MenuItem\n    items {\n      ...ChildMenuItem\n    }\n  }\n  fragment Menu on Menu {\n    id\n    items {\n      ...ParentMenuItem\n    }\n  }\n\n  query AdminCollectionsForBanners($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    collections(first: 100, sortKey: TITLE) {\n      nodes { id handle title }\n    }\n    menu(handle: "main-menu") {\n      ...Menu\n    }\n  }\n': {
     return: AdminCollectionsForBannersQuery;
     variables: AdminCollectionsForBannersQueryVariables;
   };

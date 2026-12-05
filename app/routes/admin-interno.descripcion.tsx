@@ -610,7 +610,7 @@ export default function AdminDescripcion() {
           <div
             style={{
               border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 20,
-              background: 'var(--bg)', maxHeight: '80vh', overflowY: 'auto',
+              background: '#ffffff', color: '#17171a', maxHeight: '80vh', overflowY: 'auto',
             }}
             dangerouslySetInnerHTML={{__html: previewHtml}}
           />

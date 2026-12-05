@@ -11,6 +11,8 @@ import {
 } from '~/lib/collectionBanners.server';
 import {BRANDS} from '~/lib/brands';
 import {uploadImageToShopify} from '~/lib/shopifyFiles.server';
+import {MENU_FRAGMENT} from '~/lib/fragments';
+import {categoryGroups, findCategoriesMenuItem, subcategoriesOf} from '~/lib/categoryMenu';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Banners de colección — Panel interno'}];
@@ -26,12 +28,19 @@ const ICON_OPTIONS: Array<{value: CollectionBannerFeature['icon']; label: string
 ];
 
 const ADMIN_COLLECTIONS_QUERY = `#graphql
-  query AdminCollectionsForBanners {
+  ${MENU_FRAGMENT}
+  query AdminCollectionsForBanners($country: CountryCode, $language: LanguageCode)
+    @inContext(country: $country, language: $language) {
     collections(first: 100, sortKey: TITLE) {
       nodes { id handle title }
     }
+    menu(handle: "main-menu") {
+      ...Menu
+    }
   }
 ` as const;
+
+type CollectionRow = {handle: string; title: string; banner: CollectionBanner | null; level: 'group' | 'sub' | 'other'};
 
 export async function loader({request, context}: Route.LoaderArgs) {
   const {user, headers} = await requireAdminUser(request, context.env);
@@ -40,9 +49,46 @@ export async function loader({request, context}: Route.LoaderArgs) {
     listCollectionBanners(context.env),
   ]);
 
-  const collections = collectionsData.collections.nodes
-    .filter((c) => c.handle !== 'frontpage' && c.handle !== 'novedades-destacadas-home')
-    .map((c) => ({handle: c.handle, title: c.title, banner: banners[c.handle] ?? null}));
+  const byHandle = new Map(
+    collectionsData.collections.nodes
+      .filter((c) => c.handle !== 'frontpage' && c.handle !== 'novedades-destacadas-home')
+      .map((c) => [c.handle, c.title]),
+  );
+
+  const categoriesItem = findCategoriesMenuItem(collectionsData.menu);
+  const groups = categoryGroups(categoriesItem);
+
+  function buildRow(handle: string, level: CollectionRow['level']): CollectionRow | null {
+    const title = byHandle.get(handle);
+    if (title === undefined) return null;
+    byHandle.delete(handle);
+    return {handle, title, banner: banners[handle] ?? null, level};
+  }
+
+  // Mismo orden jerárquico que en Carátulas de categorías (ver
+  // admin-interno.categorias.tsx): categorías principales primero (en el
+  // orden del menú "Categorías" de Shopify), cada una con sus
+  // subcategorías justo debajo — así es mucho más fácil ver qué banner
+  // ya existe y evitar duplicarlo en dos colecciones que en realidad
+  // representan la misma categoría (p. ej. una colección automática
+  // vieja huérfana del menú, con un título parecido al de la real).
+  const collections: CollectionRow[] = [];
+  for (const group of groups) {
+    const groupRow = buildRow(group.handle, 'group');
+    if (groupRow) collections.push(groupRow);
+    for (const sub of subcategoriesOf(categoriesItem, group.handle)) {
+      const subRow = buildRow(sub.handle, 'sub');
+      if (subRow) collections.push(subRow);
+    }
+  }
+  // El resto (colecciones que existen en Shopify pero no están
+  // enganchadas al menú "Categorías") va al final, agrupado aparte —
+  // normalmente son restos viejos o colecciones técnicas (outlet,
+  // novedades...), nunca se ocultan del todo para poder revisarlas.
+  for (const handle of Array.from(byHandle.keys())) {
+    const row = buildRow(handle, 'other');
+    if (row) collections.push(row);
+  }
 
   return data({user, collections}, {headers});
 }
@@ -128,16 +174,39 @@ export default function AdminColecciones() {
   return (
     <AdminShell user={user} wide>
       <h1>Banners de colección</h1>
-      <p style={{color: 'var(--text-muted)', fontSize: '.9rem'}}>Escribe en español — se traduce solo al resto de idiomas.</p>
+      <p style={{color: 'var(--text-muted)', fontSize: '.9rem'}}>
+        Escribe en español — se traduce solo al resto de idiomas. Categorías principales primero, con sus
+        subcategorías debajo — mismo orden que en la web, para no acabar con dos banners distintos para lo que en
+        realidad es la misma categoría.
+      </p>
 
       <div style={{display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20}}>
+        {collections.some((c) => c.level === 'other') && (
+          <p className="admin-hint" style={{marginTop: 8}}>
+            Las de abajo marcadas "sin categoría" no están enganchadas al menú "Categorías" de Shopify — revisa si
+            son necesarias o son restos antiguos.
+          </p>
+        )}
         {collections.map((c) => (
-          <div className="admin-card" key={c.handle}>
+          <div
+            className="admin-card"
+            key={c.handle}
+            style={{
+              marginLeft: c.level === 'sub' ? 24 : 0,
+              background: c.level === 'group' ? 'var(--surface-2, #f7f6f3)' : undefined,
+            }}
+          >
             <details>
               <summary style={{cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                 <span>
-                  <strong>{c.title}</strong>{' '}
-                  <span style={{color: 'var(--text-muted)', fontSize: '.82rem'}}>/{c.handle}</span>
+                  <strong>
+                    {c.level === 'sub' ? '— ' : ''}
+                    {c.title}
+                  </strong>{' '}
+                  <span style={{color: 'var(--text-muted)', fontSize: '.82rem'}}>
+                    /{c.handle}
+                    {c.level === 'other' ? ' · sin categoría' : ''}
+                  </span>
                 </span>
                 <span style={{fontSize: '.8rem', color: c.banner?.active ? 'var(--red, #e30613)' : 'var(--text-muted)'}}>
                   {c.banner?.active ? 'Banner activo' : c.banner ? 'Banner desactivado' : 'Sin banner'}

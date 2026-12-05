@@ -307,6 +307,8 @@ export async function sendDailyHealthReportEmail(
  * avisa de que el precio del distribuidor y el de Shopify ya no
  * coinciden, tanto si ha subido como si ha bajado, para que se revise y
  * se aplique a mano desde /admin-interno/distribuidores si corresponde. */
+type PriceWatchRow = {title: string; priceFrom: number; priceTo: number; priceYesterday: number | null; isNew: boolean};
+
 export async function sendDistributorPriceWatchEmail(
   env: Env,
   {
@@ -316,25 +318,35 @@ export async function sendDistributorPriceWatchEmail(
     adminUrl,
   }: {
     supplierName: string;
-    increases: Array<{title: string; priceFrom: number; priceTo: number}>;
-    decreases: Array<{title: string; priceFrom: number; priceTo: number}>;
+    increases: PriceWatchRow[];
+    decreases: PriceWatchRow[];
     adminUrl: string;
   },
 ): Promise<void> {
   const total = increases.length + decreases.length;
+  const newCount = [...increases, ...decreases].filter((r) => r.isNew).length;
+  const reminderCount = total - newCount;
 
-  function rowsHtml(rows: Array<{title: string; priceFrom: number; priceTo: number}>): string {
+  function rowsHtml(rows: PriceWatchRow[]): string {
     return rows
       .slice(0, 40)
-      .map((r) => `<li>${r.title}: ${r.priceFrom.toFixed(2)}€ → ${r.priceTo.toFixed(2)}€</li>`)
+      .map((r) => {
+        const tag = r.isNew
+          ? '<span style="color:#b05a00;font-weight:600;">nuevo</span>'
+          : '<span style="color:#6b6b73;">mismo precio que el último aviso — recordatorio</span>';
+        return `<li>${r.title}: Shopify ${r.priceFrom.toFixed(2)}€ · ${supplierName} ${r.priceTo.toFixed(2)}€ — ${tag}</li>`;
+      })
       .join('');
   }
 
   await queueAdminAlert(env, {
     subject: `💲 ${total} cambio${total === 1 ? '' : 's'} de precio detectado${total === 1 ? '' : 's'} — ${supplierName}`,
     html: `
-      <p>La vigilancia automática de precios de <strong>${supplierName}</strong> ha detectado cambios respecto
-      al precio actual en Shopify. <strong>No se ha aplicado nada</strong> — es solo un aviso.</p>
+      <p>La vigilancia automática de precios de <strong>${supplierName}</strong> compara el precio de hoy del
+      distribuidor con el precio actual en Shopify. <strong>No se ha aplicado nada</strong> — es solo un aviso.</p>
+      <p>${newCount} cambio${newCount === 1 ? '' : 's'} nuevo${newCount === 1 ? '' : 's'} del distribuidor
+      ${reminderCount > 0 ? `y ${reminderCount} recordatorio${reminderCount === 1 ? '' : 's'} de un hueco ya avisado (sigue sin reflejarse en Shopify)` : ''}.
+      Los huecos sin resolver dejan de avisar solos pasados unos días si no cambian.</p>
       ${increases.length > 0 ? `<p>📈 <strong>${increases.length} subida${increases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(increases)}</ul>` : ''}
       ${decreases.length > 0 ? `<p>📉 <strong>${decreases.length} bajada${decreases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(decreases)}</ul>` : ''}
       <p>Revísalo y aplica lo que corresponda a mano en el panel:</p>

@@ -192,21 +192,23 @@ function HeroPanel({id, slides, intervalMs = 6000}: {id: string; slides: HeroSli
                 </h2>
                 {s.description && <p className="storehero__desc">{s.description}</p>}
                 {s.priceNode}
-                <div className="storehero__ctaRow">
-                  {s.addToCart ? (
-                    <AddToCartButton
-                      className="btn btn--primary storehero__addbtn"
-                      lines={[{merchandiseId: s.addToCart.merchandiseId, quantity: 1}]}
-                      onClick={() => open('cart')}
-                    >
-                      <Icon name="cart" /> {t('storeHeroAddToCart')}
-                    </AddToCartButton>
-                  ) : s.external ? (
-                    <a className={`btn ${s.ctaClass}`} href={s.href} target="_blank" rel="noopener noreferrer">{s.cta}</a>
-                  ) : (
-                    <Link className={`btn ${s.ctaClass}`} to={s.href}>{s.cta}</Link>
-                  )}
-                </div>
+                {(s.addToCart || s.cta) && (
+                  <div className="storehero__ctaRow">
+                    {s.addToCart ? (
+                      <AddToCartButton
+                        className="btn btn--primary storehero__addbtn"
+                        lines={[{merchandiseId: s.addToCart.merchandiseId, quantity: 1}]}
+                        onClick={() => open('cart')}
+                      >
+                        <Icon name="cart" /> {t('storeHeroAddToCart')}
+                      </AddToCartButton>
+                    ) : s.external ? (
+                      <a className={`btn ${s.ctaClass}`} href={s.href} target="_blank" rel="noopener noreferrer">{s.cta}</a>
+                    ) : (
+                      <Link className={`btn ${s.ctaClass}`} to={s.href}>{s.cta}</Link>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           );

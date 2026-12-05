@@ -2525,6 +2525,26 @@ summary.hero-admin__add-tile:hover { border-color: var(--red); color: var(--red)
 .admin-form label { display: block; font-size: .8rem; font-weight: 600; margin: 14px 0 5px; color: #3d3d42; }
 .admin-form label:first-of-type { margin-top: 0; }
 
+/* El input de fichero nativo ("Seleccionar archivo") no se puede
+   re-maquetar entero con CSS (el cuadro de diálogo es del sistema), pero
+   el botón que dibuja sí — con esto deja de parecerse al gris de fábrica
+   del navegador y usa el mismo estilo que el resto de botones del panel. */
+.admin-form input[type='file'],
+.admin-card input[type='file'] {
+  width: 100%; font-size: .85rem; color: #3d3d42; font-family: inherit;
+  padding: 6px 0;
+}
+.admin-form input[type='file']::file-selector-button,
+.admin-card input[type='file']::file-selector-button {
+  font-family: inherit; font-size: .82rem; font-weight: 600; color: #17171a;
+  background: #fff; border: 1px solid #d8d8de; border-radius: 8px; padding: 8px 14px;
+  margin-right: 10px; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.admin-form input[type='file']::file-selector-button:hover,
+.admin-card input[type='file']::file-selector-button:hover {
+  background: #f6f5f3; border-color: var(--red);
+}
+
 .construction-banner {
   position: fixed;
   top: 50%;
