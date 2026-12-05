@@ -16,7 +16,7 @@ const ADMIN_CATEGORIES_QUERY = `#graphql
   ${MENU_FRAGMENT}
   query AdminCategories($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 60, sortKey: TITLE) {
+    collections(first: 150, sortKey: TITLE) {
       nodes {
         id
         handle
