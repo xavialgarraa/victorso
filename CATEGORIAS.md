@@ -87,6 +87,13 @@ redesplieguemos nada — se ve en la web en cuanto se guarda en Shopify
      asígnale al menos 1 producto (si se crea vacía, no sale en
      ningún sitio hasta que tenga producto — es lo mismo que ya pasa
      con las categorías principales "bare", ver más abajo).
+   - **Importante, no es automático:** en esa misma pantalla de la
+     colección, en "Disponibilidad de venta" (abajo a la derecha),
+     comprueba que está marcada para los 4 canales (Tienda online,
+     Shop, Point of Sale y el canal "VictorSo" — este último es el que
+     usa de verdad la web). Se encontró el 2026-12-05 una categoría
+     ("Iluminación") creada sin publicar en ningún canal — no salía ni
+     en el panel ni en la web, aunque la colección existía bien.
    - Shopify Admin → **Contenido → Menús** → abrir el menú principal
      (el que tiene "Categorías" como uno de sus ítems) → dentro de
      "Categorías", dentro del grupo que toque (p. ej. "Zona DJ") →
