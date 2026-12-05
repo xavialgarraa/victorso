@@ -278,9 +278,7 @@ export default function AdminDescripcion() {
           )}
         </div>
 
-        {missingDescription.length === 0 ? (
-          <p className="admin-hint" style={{marginTop: 12}}>Todo al día.</p>
-        ) : (
+        {missingDescription.length > 0 && (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
             <input type="hidden" name="batchKind" value="missing" />
@@ -324,9 +322,7 @@ export default function AdminDescripcion() {
           )}
         </div>
 
-        {unstructuredDescription.length === 0 ? (
-          <p className="admin-hint" style={{marginTop: 12}}>Todo al día.</p>
-        ) : (
+        {unstructuredDescription.length > 0 && (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
             <input type="hidden" name="batchKind" value="format" />
@@ -357,9 +353,7 @@ export default function AdminDescripcion() {
           )}
         </div>
 
-        {introOnlyDescription.length === 0 ? (
-          <p className="admin-hint" style={{marginTop: 12}}>Todo al día.</p>
-        ) : (
+        {introOnlyDescription.length > 0 && (
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
             <input type="hidden" name="batchKind" value="enrich" />
