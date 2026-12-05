@@ -23,23 +23,20 @@ import type {ProductsByCollectionQuery} from 'storefrontapi.generated';
 
 type GroupProduct = NonNullable<ProductsByCollectionQuery['collection']>['products']['nodes'][number];
 
-// "Alphatheta & Pioneer DJ" es la única de las 7 categorías principales
-// cuya colección de Shopify es la fuente real de productos (el menú la
-// enlaza a la colección de siempre, con sus 46 productos) — las otras 6
-// son "bare" a propósito: sus productos reales viven repartidos en sus
-// subcategorías. Antes se detectaba esto mirando si la colección propia
-// tenía 0 productos, pero el clasificador de IA de distribuidores (ver
+// Víctor pidió explícitamente (2026-12-05) que TODAS las categorías
+// principales muestren siempre la unión de los productos de sus
+// subcategorías + los suyos propios si tiene, sin duplicar — así que esta
+// lista de excepciones se queda vacía a propósito. Antes tenía
+// 'pioneer-dj-alphatheta' (la colección automática vieja, ya borrada: ver
+// el huérfano de Pioneer DJ/AlphaTheta en CATEGORIAS.md) para que esa
+// categoría enseñara solo sus propios productos en vez de fusionar — ya
+// no hace falta, porque el clasificador de IA de distribuidores (ver
 // distributorCategories.server.ts) solo conoce la categoría PRINCIPAL,
-// nunca la subcategoría exacta — así que un producto nuevo clasificado
-// como, p. ej., "Flightcases y bolsas" acaba asignado directamente a esa
-// colección "bare", que deja de tener 0 productos, y la página entera
-// cambiaba de modo: dejaba de agregar subcategorías y solo enseñaba esos
-// pocos productos sueltos, escondiendo el resto del catálogo real de esa
-// categoría. Ahora el modo se decide por esta lista fija, no por el
-// conteo, y los productos que caigan por error en la colección "bare" se
-// fusionan igualmente en el listado agregado (ver más abajo) en vez de
-// desaparecer de la vista.
-const GROUPS_WITH_REAL_OWN_COLLECTION = new Set(['pioneer-dj-alphatheta']);
+// nunca la subcategoría exacta, así que un producto nuevo mal clasificado
+// como, p. ej., "Flightcases y bolsas" directamente (en vez de en su
+// subcategoría) se sigue viendo igual: se fusiona en el listado agregado
+// de abajo en vez de desaparecer de la vista.
+const GROUPS_WITH_REAL_OWN_COLLECTION = new Set<string>([]);
 
 export const meta: Route.MetaFunction = ({data}) => {
   const collection = data?.collection;

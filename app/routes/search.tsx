@@ -23,17 +23,36 @@ export const meta: Route.MetaFunction = () => {
 export async function loader({request, context}: Route.LoaderArgs) {
   const url = new URL(request.url);
   const isPredictive = url.searchParams.has('predictive');
-  const searchPromise: Promise<PredictiveSearchReturn | RegularSearchReturn> =
-    isPredictive
+  const term = String(url.searchParams.get('q') || '');
+
+  // Si Shopify devuelve un error de verdad (caída puntual de la API,
+  // límite de coste...) no queremos enseñarle al cliente el mensaje
+  // técnico de GraphQL tal cual — se registra para revisarlo nosotros, y
+  // en la página solo se ve un aviso genérico, igual que si no hubiera
+  // resultados.
+  let search: PredictiveSearchReturn | RegularSearchReturn;
+  try {
+    search = await (isPredictive
       ? predictiveSearch({request, context})
-      : regularSearch({request, context});
-
-  searchPromise.catch((error: Error) => {
-    console.error(error);
-    return {term: '', result: null, error: error.message};
-  });
-
-  const search = await searchPromise;
+      : regularSearch({request, context}));
+  } catch (error) {
+    console.error('[search] loader', error);
+    search = isPredictive
+      ? {type: 'predictive', term, result: getEmptyPredictiveSearchResult(), error: undefined}
+      : {
+          type: 'regular',
+          term,
+          result: {
+            total: 0,
+            items: {
+              articles: {nodes: []},
+              pages: {nodes: []},
+              products: {nodes: [], pageInfo: {hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null}},
+            },
+          },
+          error: 'No se pudo completar la búsqueda, inténtalo de nuevo.',
+        };
+  }
 
   // Búsqueda vacía (sin término): mejor mandar a ver todo el catálogo que
   // dejar a alguien mirando una página en blanco. Si hay término pero no
@@ -229,9 +248,11 @@ async function regularSearch({
     0,
   );
 
-  const error = errors
-    ? errors.map(({message}: {message: string}) => message).join(', ')
-    : undefined;
+  // El texto técnico de un error de GraphQL (p. ej. de scopes/permisos de
+  // la API) no se le enseña nunca tal cual al cliente — se registra para
+  // revisarlo nosotros, y en la página solo sale un aviso genérico.
+  if (errors?.length) console.error('[search] regularSearch GraphQL errors', errors);
+  const error = errors?.length ? 'Algunos resultados no se han podido cargar, inténtalo de nuevo.' : undefined;
 
   return {type: 'regular', term, error, result: {total, items}};
 }
