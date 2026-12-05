@@ -35,6 +35,34 @@ Decksaver RMX-Ignite del aviso original) se movieron a su subcategoría
 real antes de borrar las colecciones viejas. No hace falta revisión
 manual.
 
+**Resuelto (2026-12-05, 2ª parte) — un 11º huérfano que se nos había
+pasado:** la colección automática `pioneer-dj-alphatheta` (de cuando la
+IA categorizaba por marca, ver más arriba) tenía 45 productos reales y
+el banner activo, pero el menú de navegación la había dejado de enlazar
+hace tiempo a favor de una colección manual `alphatheta-pioneer-dj` con
+0 productos propios. Se migraron los 45 productos y el banner a la
+colección manual, se borró la automática — y al hacerlo se descubrió que
+el **menú de Shopify seguía apuntando a la automática que acabábamos de
+borrar** (la página de la categoría daba 404 un rato, hasta que se
+corrigió el enlace a mano en Shopify Admin → Contenido → Menús). Lección
+para la próxima vez que se encuentre un par de colecciones "duplicadas":
+comprobar primero a cuál de las dos apunta de verdad el menú antes de
+borrar ninguna, no fiarse del nombre con mejor pinta.
+
+De paso se encontró que la colección "Iluminación" (categoría principal,
+0 productos) no estaba publicada en ningún canal de ventas — por eso no
+salía ni en el panel ni en la web. Ya está publicada igual que el resto;
+sigue sin productos propios ni en sus 9 subcategorías porque, de
+momento, no hay ningún producto de iluminación cargado en el catálogo.
+
+**Regla de las categorías principales, confirmada (2026-12-05):** la
+página de cualquier categoría principal (Zona DJ, Cables...) siempre
+enseña la unión de sus productos propios + los de todas sus
+subcategorías, sin duplicar — nunca solo una cosa o la otra. Si algún día
+un producto se cuela mal clasificado directamente en la categoría
+principal (en vez de en su subcategoría concreta), no desaparece: sigue
+saliendo igual en el listado combinado.
+
 ## Cómo modificar todo desde Shopify (paso a paso)
 
 Desde hoy, **todo lo que se ve como categoría/subcategoría en la web
