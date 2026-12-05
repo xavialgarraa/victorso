@@ -17,10 +17,13 @@ const FRESHNESS_WINDOW_HOURS = 18;
 // arranca hasta las 11-21h UTC. Con 18h de margen esto salía como "no
 // ejecutado" en el correo de las 9am aunque el día anterior sí hubiera
 // corrido bien y solo fuera la de HOY la que aún no había arrancado — una
-// falsa alarma, no un fallo real. 30h tolera ese retraso real sin dejar de
-// detectar un fallo de verdad (el runner de Oracle apagado, FTP caído
-// varios días seguidos...).
-const DISTRIBUTOR_FTP_FRESHNESS_WINDOW_HOURS = 30;
+// falsa alarma, no un fallo real. Subido de 30h a 36h el 2026-12-05: se
+// comprobó un hueco real entre ejecuciones de 31h41m (04:29 del día 4 a
+// 12:10 del día 5), que con 30h todavía disparaba una falsa alarma
+// borderline en el correo de las 9am. 36h tolera ese retraso real sin
+// dejar de detectar un fallo de verdad (el runner de Oracle apagado, FTP
+// caído varios días seguidos...).
+const DISTRIBUTOR_FTP_FRESHNESS_WINDOW_HOURS = 36;
 
 function isRecent(iso: string | undefined, windowHours = FRESHNESS_WINDOW_HOURS): boolean {
   if (!iso) return false;
