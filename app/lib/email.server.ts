@@ -243,6 +243,65 @@ export async function sendPriceChangesPendingEmail(
   });
 }
 
+/** Resumen diario (9am) de salud de todas las sincronizaciones nocturnas:
+ * StelOrder, StelOrder por SKU, Walkasse (vía /api/sync-trigger, cron de
+ * Cloudflare), y Zentralmedia/Midwich tanto la descarga FTP real (corre en
+ * el runner self-hosted de Oracle, GitHub Actions) como la vigilancia de
+ * precio posterior. Un único correo con el estado de todo, para no tener
+ * que entrar a comprobarlo cada mañana. */
+export type DailyHealthItem = {
+  label: string;
+  ok: boolean;
+  /** false si no hay ninguna ejecución reciente (no se ha ejecutado esta
+   * noche) — se distingue de un fallo real porque el aviso es distinto. */
+  ranRecently: boolean;
+  /** Texto corto con las cifras relevantes (aplicado, pendiente, etc.), o
+   * el mensaje de error si ok es false. */
+  detail: string;
+  at?: string;
+};
+
+export async function sendDailyHealthReportEmail(
+  env: Env,
+  {items, adminUrl}: {items: DailyHealthItem[]; adminUrl: string},
+): Promise<void> {
+  const allOk = items.every((i) => i.ok && i.ranRecently);
+  const rows = items
+    .map((i) => {
+      const status = !i.ranRecently ? '⚪ No ejecutado' : i.ok ? '✅ OK' : '❌ Fallo';
+      const when = i.at ? new Date(i.at).toLocaleString('es-ES', {timeZone: 'Europe/Madrid'}) : '—';
+      return `
+        <tr>
+          <td style="padding:6px 12px;border-bottom:1px solid #eee;"><strong>${escapeHtml(i.label)}</strong></td>
+          <td style="padding:6px 12px;border-bottom:1px solid #eee;">${status}</td>
+          <td style="padding:6px 12px;border-bottom:1px solid #eee;">${escapeHtml(i.detail)}</td>
+          <td style="padding:6px 12px;border-bottom:1px solid #eee;color:#888;font-size:12px;">${when}</td>
+        </tr>`;
+    })
+    .join('');
+
+  await queueDevAlert(env, {
+    subject: allOk
+      ? '✅ Resumen diario — todo OK (sincronización nocturna + Oracle)'
+      : '⚠️ Resumen diario — hay algo que revisar (sincronización nocturna + Oracle)',
+    html: `
+      <p>${allOk ? 'Todo ha ido bien esta noche:' : 'Esto es lo que ha pasado esta noche — revisa lo marcado en rojo o en blanco:'}</p>
+      <table style="border-collapse:collapse;width:100%;max-width:640px;font-family:sans-serif;font-size:14px;">
+        <thead>
+          <tr style="text-align:left;">
+            <th style="padding:6px 12px;border-bottom:2px solid #ccc;">Sistema</th>
+            <th style="padding:6px 12px;border-bottom:2px solid #ccc;">Estado</th>
+            <th style="padding:6px 12px;border-bottom:2px solid #ccc;">Valor</th>
+            <th style="padding:6px 12px;border-bottom:2px solid #ccc;">Última ejecución</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p style="margin-top:16px;"><a href="${adminUrl}">Ver detalle en el panel</a></p>
+    `,
+  });
+}
+
 /** Aviso de la "vigilancia de precio" automática de los distribuidores
  * conectados por FTP (Zentralmedia, Midwich) — nunca aplica nada, solo
  * avisa de que el precio del distribuidor y el de Shopify ya no
