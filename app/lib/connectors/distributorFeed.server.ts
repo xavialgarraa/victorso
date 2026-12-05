@@ -153,6 +153,20 @@ type LiveFeedCacheChunk = {supplierId: string; chunkIndex: number; items: Distri
 async function getCachedLiveFeed(env: Env, supplierId: string): Promise<DistributorProduct[] | null> {
   const meta = await getDoc<LiveFeedCacheMeta>(env, LIVE_FEED_CACHE_META_COLLECTION, supplierId);
   if (!meta || Date.now() - new Date(meta.cachedAt).getTime() >= LIVE_FEED_CACHE_TTL_MS) return null;
+  return getCachedLiveFeedChunks(env, supplierId);
+}
+
+/** Igual que getCachedLiveFeed pero sin mirar la caducidad — para cuando el
+ * feed en vivo ha fallado de verdad (ver catch en getDistributorProducts) y
+ * lo único que queda es servir lo último que se guardó, por viejo que sea,
+ * en vez de un error. */
+async function getCachedLiveFeedAnyAge(env: Env, supplierId: string): Promise<DistributorProduct[] | null> {
+  const meta = await getDoc<LiveFeedCacheMeta>(env, LIVE_FEED_CACHE_META_COLLECTION, supplierId);
+  if (!meta) return null;
+  return getCachedLiveFeedChunks(env, supplierId);
+}
+
+async function getCachedLiveFeedChunks(env: Env, supplierId: string): Promise<DistributorProduct[]> {
   const chunks = await listDocs<LiveFeedCacheChunk>(env, LIVE_FEED_CACHE_CHUNK_COLLECTION);
   return chunks
     .filter((c) => c.data.supplierId === supplierId)
@@ -187,18 +201,31 @@ export async function getDistributorProducts(env: Env, supplierId: string): Prom
 
     const config = await getSupplier(env, supplierId);
     if (!config) return [];
-    const products = await fetchWalkasseFeed(resolveFeedUrl(config));
-    const mapped = products.map(walkasseToDistributorProduct);
+    try {
+      const products = await fetchWalkasseFeed(resolveFeedUrl(config));
+      const mapped = products.map(walkasseToDistributorProduct);
 
-    // Esperada a propósito (no "fire and forget"): sin await, el runtime
-    // de Oxygen puede cortar esta escritura a medio terminar en cuanto se
-    // manda la respuesta — es justo lo que pasaba antes, por lo que la
-    // caché nunca llegaba a guardarse pese a no haber ningún error.
-    await setCachedLiveFeed(env, supplierId, mapped).catch((error) =>
-      console.error('[distributorFeed] live feed cache write', error),
-    );
+      // Esperada a propósito (no "fire and forget"): sin await, el runtime
+      // de Oxygen puede cortar esta escritura a medio terminar en cuanto se
+      // manda la respuesta — es justo lo que pasaba antes, por lo que la
+      // caché nunca llegaba a guardarse pese a no haber ningún error.
+      await setCachedLiveFeed(env, supplierId, mapped).catch((error) =>
+        console.error('[distributorFeed] live feed cache write', error),
+      );
 
-    return mapped;
+      return mapped;
+    } catch (error) {
+      // El feed de Walkasse ha fallado de verdad (caído, timeout, feed
+      // corrupto...). Esta función se llama también para el recuento de
+      // "marcados para la web" de TODOS los proveedores en la cabecera de
+      // /admin-interno/distribuidores, se esté viendo o no la pestaña de
+      // Walkasse — antes, un fallo puntual de Walkasse tiraba abajo toda
+      // esa página (ni Zentralmedia ni Midwich se podían ver). Mejor
+      // servir la última caché que haya, por caducada que esté, que un 500.
+      console.error('[distributorFeed] Walkasse feed fetch falló, sirviendo caché antigua si existe', error);
+      const stale = await getCachedLiveFeedAnyAge(env, supplierId);
+      return stale ?? [];
+    }
   }
   return listDistributorProducts(env, supplierId);
 }
