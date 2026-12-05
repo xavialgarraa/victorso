@@ -4,18 +4,28 @@ import {listLatestSyncRunPerSupplier} from '~/lib/connectors/suppliers.server';
 import {listDistributorSyncHistory} from '~/lib/connectors/distributorFeed.server';
 import {sendDailyHealthReportEmail, type DailyHealthItem} from '~/lib/email.server';
 
-// Ventana de "esto se tenía que haber ejecutado esta noche". Las dos tareas
-// nocturnas van a las 3:17/3:27 UTC (ver cron-worker/wrangler.toml y
-// .github/workflows/sync-supplier-feeds.yml) y este informe se dispara a
-// las 9:00 hora de España — de sobra margen (hasta 18h) para que una
-// ejecución tardía (GitHub Actions a veces se retrasa, ver nota en el
-// workflow) siga contando como "de esta noche" sin colar la de ayer.
+// Ventana de "esto se tenía que haber ejecutado esta noche". El cron de
+// Cloudflare (StelOrder/StelOrder-sku/Walkasse/vigilancia de precio) es
+// puntual a las 3:27 UTC — de sobra con 18h de margen hasta las 9am.
 const FRESHNESS_WINDOW_HOURS = 18;
 
-function isRecent(iso: string | undefined): boolean {
+// La descarga FTP (Zentralmedia/Midwich) corre en GitHub Actions en el
+// runner de Oracle, programada también a las 3:17 UTC — pero GitHub
+// retrasa los "schedule" de forma muy irregular en repos privados (ver
+// nota en .github/workflows/sync-supplier-feeds.yml): comprobado con
+// `gh run list --workflow=sync-supplier-feeds.yml`, hay días que no
+// arranca hasta las 11-21h UTC. Con 18h de margen esto salía como "no
+// ejecutado" en el correo de las 9am aunque el día anterior sí hubiera
+// corrido bien y solo fuera la de HOY la que aún no había arrancado — una
+// falsa alarma, no un fallo real. 30h tolera ese retraso real sin dejar de
+// detectar un fallo de verdad (el runner de Oracle apagado, FTP caído
+// varios días seguidos...).
+const DISTRIBUTOR_FTP_FRESHNESS_WINDOW_HOURS = 30;
+
+function isRecent(iso: string | undefined, windowHours = FRESHNESS_WINDOW_HOURS): boolean {
   if (!iso) return false;
   const ageHours = (Date.now() - new Date(iso).getTime()) / 36e5;
-  return ageHours >= 0 && ageHours <= FRESHNESS_WINDOW_HOURS;
+  return ageHours >= 0 && ageHours <= windowHours;
 }
 
 /**
@@ -88,7 +98,7 @@ export async function action({request, context}: Route.ActionArgs) {
     ['midwich', 'Midwich — descarga FTP (Oracle)'],
   ] as const) {
     const [latest] = await listDistributorSyncHistory(context.env, supplierId, 1);
-    const ranRecently = isRecent(latest?.ranAt);
+    const ranRecently = isRecent(latest?.ranAt, DISTRIBUTOR_FTP_FRESHNESS_WINDOW_HOURS);
     items.push({
       label,
       ranRecently,
