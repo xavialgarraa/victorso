@@ -23,15 +23,17 @@ siguiendo el paso 1 de la guía de abajo. La única excepción es la marca
 Pioneer DJ/AlphaTheta, que se sigue metiendo sola en su colección de marca
 porque es un dato exacto (el fabricante), no una adivinanza.
 
-**Pendiente de revisar (herencia de cuando la IA sí categorizaba):** hay
-10 colecciones antiguas que la IA fue creando/rellenando y que **no
-están enganchadas al menú "Categorías"** (no se ven en la web desde
-ningún sitio navegable), pero tienen productos reales dentro:
-Reproductores DJ (14), Altavoces (19), Auriculares (4), Flight Cases y
-Bolsas (128), Sistemas All-in-One (1). Vale la pena que Víctor las revise
-una vez (Productos → Colecciones → buscar cada nombre) y mueva esos
-productos a su subcategoría real del menú — mientras no lo haga, esos
-productos simplemente no aparecen navegando la web normal.
+**Resuelto (2026-12-05):** las 10 colecciones antiguas que la IA había
+creado/rellenado (Reproductores DJ, Controladoras DJ, Mixers y
+Mezcladores, Auriculares, Altavoces, Flight Cases y Bolsas, Giradiscos,
+Accesorios y Cables, Sistemas All-in-One, Instrumentos y Teclados MIDI)
+ya no existen — se comprobó producto a producto que 154 de los 166 que
+tenían dentro ya estaban también en su subcategoría real (el problema
+era solo que, además, seguían en esta colección vieja e invisible), y
+los 12 que de verdad no estaban en ningún sitio navegable (p. ej. el
+Decksaver RMX-Ignite del aviso original) se movieron a su subcategoría
+real antes de borrar las colecciones viejas. No hace falta revisión
+manual.
 
 ## Cómo modificar todo desde Shopify (paso a paso)
 
