@@ -1,5 +1,5 @@
 import {Fragment, useState} from 'react';
-import {Form, data, useActionData, useLoaderData, useNavigation} from 'react-router';
+import {Form, data, useActionData, useLoaderData, useNavigation, useRevalidator} from 'react-router';
 import type {Route} from './+types/admin-interno.descripcion';
 import {requireAdminUser} from '~/lib/adminSession.server';
 import {AdminShell} from '~/components/admin/AdminShell';
@@ -200,6 +200,7 @@ export default function AdminDescripcion() {
   const {user, products} = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
+  const revalidator = useRevalidator();
   const isBusy = navigation.state !== 'idle';
   const busyIntent = navigation.formData?.get('intent');
   const busyBatchKind = navigation.formData?.get('batchKind');
@@ -270,6 +271,45 @@ export default function AdminDescripcion() {
     <AdminShell user={user} wide>
       <h1>Descripción de producto</h1>
 
+      {/* Los 3 lotes de IA empiezan colapsados a propósito: antes de
+          tocarlos, lo único que se ve es si hay algo pendiente o no, sin
+          ocupar media pantalla cada vez que se entra a esta página solo
+          para usar el formulario manual de abajo. "Actualizar estado"
+          vive fuera del <details>, en el <summary> siempre visible, para
+          poder comprobar el estado de las descripciones sin tener que
+          desplegar los 3 paneles primero. */}
+      <details className="admin-card">
+        <summary
+          style={{
+            cursor: 'pointer', listStyle: 'none', display: 'flex', justifyContent: 'space-between',
+            alignItems: 'center', flexWrap: 'wrap', gap: 10,
+          }}
+        >
+          <span>
+            <strong>Lotes de IA</strong>{' '}
+            {missingDescription.length + unstructuredDescription.length + introOnlyDescription.length > 0 ? (
+              <span className="admin-badge admin-badge--dry">
+                {missingDescription.length + unstructuredDescription.length + introOnlyDescription.length} pendientes
+              </span>
+            ) : (
+              <span className="admin-badge" style={{background: '#e3f5e8', color: '#16743a'}}>Todo al día</span>
+            )}
+          </span>
+          <button
+            type="button"
+            className="admin-btn admin-btn--outline"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              revalidator.revalidate();
+            }}
+            disabled={revalidator.state === 'loading'}
+          >
+            {revalidator.state === 'loading' ? 'Actualizando…' : 'Actualizar estado'}
+          </button>
+        </summary>
+
+        <div style={{marginTop: 16, display: 'flex', flexDirection: 'column', gap: 16}}>
       <div className="admin-card">
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10}}>
           <strong>Rellenar huecos con IA</strong>
@@ -375,6 +415,8 @@ export default function AdminDescripcion() {
           </Form>
         )}
       </div>
+        </div>
+      </details>
 
       <div className="admin-card" style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32}}>
         <div>
