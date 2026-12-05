@@ -31,7 +31,7 @@ const ADMIN_COLLECTIONS_QUERY = `#graphql
   ${MENU_FRAGMENT}
   query AdminCollectionsForBanners($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 100, sortKey: TITLE) {
+    collections(first: 250, sortKey: TITLE) {
       nodes { id handle title }
     }
     menu(handle: "main-menu") {

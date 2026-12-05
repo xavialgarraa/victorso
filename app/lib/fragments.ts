@@ -270,7 +270,7 @@ export const HEADER_QUERY = `#graphql
     menu(handle: $headerMenuHandle) {
       ...Menu
     }
-    collections(first: 100, sortKey: TITLE) {
+    collections(first: 250, sortKey: TITLE) {
       nodes {
         id
         title

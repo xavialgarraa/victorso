@@ -588,7 +588,7 @@ const HOME_COLLECTIONS_QUERY = `#graphql
   ${PRODUCT_CARD_FRAGMENT}
   query HomeCollections($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 100, sortKey: TITLE) {
+    collections(first: 250, sortKey: TITLE) {
       nodes {
         id
         handle

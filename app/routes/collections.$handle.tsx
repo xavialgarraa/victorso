@@ -583,7 +583,7 @@ const PRODUCTS_BY_COLLECTION_QUERY = `#graphql
 const ALL_COLLECTIONS_SUMMARY_QUERY = `#graphql
   query AllCollectionsSummary($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 100, sortKey: TITLE) {
+    collections(first: 250, sortKey: TITLE) {
       nodes {
         handle
         products(first: 1) {

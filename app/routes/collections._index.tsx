@@ -85,7 +85,7 @@ export default function AllCollections() {
 const ALL_COLLECTIONS_QUERY = `#graphql
   query AllCollections($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 50, sortKey: TITLE) {
+    collections(first: 250, sortKey: TITLE) {
       nodes {
         id
         handle

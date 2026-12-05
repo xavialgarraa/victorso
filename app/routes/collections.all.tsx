@@ -216,7 +216,7 @@ const ALL_PRODUCTS_QUERY = `#graphql
 const CATEGORY_LINKS_QUERY = `#graphql
   query CategoryLinks($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 20, sortKey: TITLE) {
+    collections(first: 250, sortKey: TITLE) {
       nodes {
         handle
         title
