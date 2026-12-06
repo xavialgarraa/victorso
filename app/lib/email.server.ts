@@ -306,18 +306,39 @@ export async function sendDailyHealthReportEmail(
  * conectados por FTP (Zentralmedia, Midwich) — nunca aplica nada, solo
  * avisa de que el precio del distribuidor y el de Shopify ya no
  * coinciden, tanto si ha subido como si ha bajado, para que se revise y
- * se aplique a mano desde /admin-interno/distribuidores si corresponde. */
-type PriceWatchRow = {title: string; priceFrom: number; priceTo: number; priceYesterday: number | null; isNew: boolean};
+ * se aplique a mano desde /admin-interno/distribuidores si corresponde.
+ *
+ * Cada fila compara SIEMPRE tres precios, no dos: el de Shopify ahora
+ * mismo, el del distribuidor hoy, y el que tenía el distribuidor la
+ * última vez que se avisó de este mismo hueco (priceYesterday — null si
+ * es la primera vez que se detecta). Así se distingue un cambio nuevo de
+ * verdad de un recordatorio de algo que ya se vio y no se ha decidido
+ * todavía (ver priceWatchState.server.ts para el silencio a los
+ * PRICE_WATCH_GRACE_DAYS días). */
+type PriceWatchRow = {
+  title: string;
+  productId: string;
+  priceFrom: number;
+  priceTo: number;
+  priceYesterday: number | null;
+  isNew: boolean;
+};
+
+function adminProductHref(storeHandle: string, productId: string): string {
+  return `https://admin.shopify.com/store/${storeHandle}/products/${productId.split('/').pop()}`;
+}
 
 export async function sendDistributorPriceWatchEmail(
   env: Env,
   {
     supplierName,
+    storeHandle,
     increases,
     decreases,
     adminUrl,
   }: {
     supplierName: string;
+    storeHandle: string;
     increases: PriceWatchRow[];
     decreases: PriceWatchRow[];
     adminUrl: string;
@@ -326,30 +347,61 @@ export async function sendDistributorPriceWatchEmail(
   const total = increases.length + decreases.length;
   const newCount = [...increases, ...decreases].filter((r) => r.isNew).length;
   const reminderCount = total - newCount;
+  const today = new Date().toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit', year: 'numeric'});
 
-  function rowsHtml(rows: PriceWatchRow[]): string {
+  function rowsHtml(rows: PriceWatchRow[], direction: 'up' | 'down'): string {
+    const arrow = direction === 'up' ? '&#9650;' : '&#9660;';
+    const arrowColor = direction === 'up' ? '#b05a00' : '#1f7a3d';
     return rows
-      .slice(0, 40)
+      .slice(0, 60)
       .map((r) => {
         const tag = r.isNew
-          ? '<span style="color:#b05a00;font-weight:600;">nuevo</span>'
-          : '<span style="color:#6b6b73;">mismo precio que el último aviso — recordatorio</span>';
-        return `<li>${r.title}: Shopify ${r.priceFrom.toFixed(2)}€ · ${supplierName} ${r.priceTo.toFixed(2)}€ — ${tag}</li>`;
+          ? '<span style="color:#b05a00;font-weight:600;">Nuevo</span>'
+          : '<span style="color:#6b6b73;">Recordatorio</span>';
+        return `
+          <tr>
+            <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;">
+              <a href="${adminProductHref(storeHandle, r.productId)}" style="color:#1a1a1a;text-decoration:underline;">${escapeHtml(r.title)}</a>
+            </td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;white-space:nowrap;">${r.priceFrom.toFixed(2)}€</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;white-space:nowrap;color:${arrowColor};font-weight:600;">${arrow} ${r.priceTo.toFixed(2)}€</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;white-space:nowrap;">${r.priceYesterday !== null ? `${r.priceYesterday.toFixed(2)}€` : '—'}</td>
+            <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;white-space:nowrap;">${tag}</td>
+          </tr>`;
       })
       .join('');
   }
 
+  function tableHtml(rows: PriceWatchRow[], direction: 'up' | 'down'): string {
+    if (rows.length === 0) return '';
+    return `
+      <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:8px 0 20px;font-size:14px;">
+        <thead>
+          <tr style="text-align:left;background:#f7f6f3;">
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">Producto</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">Shopify</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">${escapeHtml(supplierName)} hoy</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">${escapeHtml(supplierName)} ayer</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">Estado</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml(rows, direction)}</tbody>
+      </table>`;
+  }
+
   await queueAdminAlert(env, {
-    subject: `💲 ${total} cambio${total === 1 ? '' : 's'} de precio detectado${total === 1 ? '' : 's'} — ${supplierName}`,
+    subject: `[${today}] Actualización de ${total} precio${total === 1 ? '' : 's'} — ${supplierName}`,
     html: `
-      <p>La vigilancia automática de precios de <strong>${supplierName}</strong> compara el precio de hoy del
-      distribuidor con el precio actual en Shopify. <strong>No se ha aplicado nada</strong> — es solo un aviso.</p>
-      <p>${newCount} cambio${newCount === 1 ? '' : 's'} nuevo${newCount === 1 ? '' : 's'} del distribuidor
-      ${reminderCount > 0 ? `y ${reminderCount} recordatorio${reminderCount === 1 ? '' : 's'} de un hueco ya avisado (sigue sin reflejarse en Shopify)` : ''}.
-      Los huecos sin resolver dejan de avisar solos pasados unos días si no cambian.</p>
-      ${increases.length > 0 ? `<p>📈 <strong>${increases.length} subida${increases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(increases)}</ul>` : ''}
-      ${decreases.length > 0 ? `<p>📉 <strong>${decreases.length} bajada${decreases.length === 1 ? '' : 's'}</strong> de precio:</p><ul>${rowsHtml(decreases)}</ul>` : ''}
-      <p>Revísalo y aplica lo que corresponda a mano en el panel:</p>
+      <p>La vigilancia automática de precios de <strong>${escapeHtml(supplierName)}</strong> compara, para cada
+      producto, el precio actual en Shopify con el precio de hoy del distribuidor y con el que tenía el
+      distribuidor la última vez que se avisó de este mismo hueco. <strong>No se ha aplicado ningún cambio</strong>
+      — es solo un aviso para revisar y decidir a mano.</p>
+      <p>${newCount} cambio${newCount === 1 ? '' : 's'} nuevo${newCount === 1 ? '' : 's'}
+      ${reminderCount > 0 ? `y ${reminderCount} recordatorio${reminderCount === 1 ? '' : 's'} de un cambio ya avisado antes que sigue sin reflejarse en Shopify` : ''}.
+      Un recordatorio deja de avisar solo pasados unos días sin que se decida nada, asumiendo que se ha dejado así a propósito.</p>
+      ${increases.length > 0 ? `<p><strong>${increases.length} subida${increases.length === 1 ? '' : 's'} de precio del distribuidor:</strong></p>${tableHtml(increases, 'up')}` : ''}
+      ${decreases.length > 0 ? `<p><strong>${decreases.length} bajada${decreases.length === 1 ? '' : 's'} de precio del distribuidor:</strong></p>${tableHtml(decreases, 'down')}` : ''}
+      <p>Pincha en el nombre de un producto para abrirlo directamente en Shopify Admin, o revisa todo junto en el panel:</p>
       <p><a href="${adminUrl}">Ir a Distribuidores</a></p>
     `,
   });

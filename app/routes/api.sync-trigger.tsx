@@ -255,10 +255,13 @@ export async function action({request, context}: Route.ActionArgs) {
       });
 
       if (toNotify.length > 0) {
+        const storeHandle = context.env.PUBLIC_STORE_DOMAIN.replace(/\.myshopify\.com$/, '');
         await sendDistributorPriceWatchEmail(context.env, {
           supplierName: name,
+          storeHandle,
           increases: increases.map((r) => ({
             title: r.catalogVariant.title,
+            productId: r.catalogVariant.productId,
             priceFrom: r.priceFrom,
             priceTo: r.priceTo,
             priceYesterday: decisionByEan.get(r.product.ean)?.distributorPriceYesterday ?? null,
@@ -266,6 +269,7 @@ export async function action({request, context}: Route.ActionArgs) {
           })),
           decreases: decreases.map((r) => ({
             title: r.catalogVariant.title,
+            productId: r.catalogVariant.productId,
             priceFrom: r.priceFrom,
             priceTo: r.priceTo,
             priceYesterday: decisionByEan.get(r.product.ean)?.distributorPriceYesterday ?? null,
