@@ -228,16 +228,60 @@ export async function sendSyncFailureEmail(
 }
 
 /** Avisa al admin de que una sincronización automática ha encontrado
- * cambios de precio pendientes de confirmar a mano (nunca se aplican solos). */
+ * cambios de precio pendientes de confirmar a mano (nunca se aplican solos)
+ * — StelOrder, StelOrder por SKU y Walkasse. Mismo diseño que el de la
+ * vigilancia de precio de distribuidores (sendDistributorPriceWatchEmail):
+ * asunto profesional sin emojis, tabla con enlace directo a la ficha del
+ * producto en Shopify Admin. A diferencia de ese otro correo, aquí no hay
+ * seguimiento día a día — es simplemente el diff de hoy contra Shopify. */
+type PriceChangeRow = {title: string; productId: string; priceFrom: number; priceTo: number};
+
 export async function sendPriceChangesPendingEmail(
   env: Env,
-  {supplierName, count, adminUrl}: {supplierName: string; count: number; adminUrl: string},
+  {
+    supplierName,
+    storeHandle,
+    rows,
+    adminUrl,
+  }: {supplierName: string; storeHandle: string; rows: PriceChangeRow[]; adminUrl: string},
 ): Promise<void> {
+  const count = rows.length;
+  const today = new Date().toLocaleDateString('es-ES', {day: '2-digit', month: '2-digit', year: 'numeric'});
+
+  const rowsHtml = rows
+    .slice(0, 60)
+    .map((r) => {
+      const up = r.priceTo > r.priceFrom;
+      const arrow = up ? '&#9650;' : '&#9660;';
+      const color = up ? '#b05a00' : '#1f7a3d';
+      return `
+        <tr>
+          <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;">
+            <a href="${adminProductHref(storeHandle, r.productId)}" style="color:#1a1a1a;text-decoration:underline;">${escapeHtml(r.title)}</a>
+          </td>
+          <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;white-space:nowrap;">${r.priceFrom.toFixed(2)}€</td>
+          <td style="padding:6px 10px;border-bottom:1px solid #e4e4e8;white-space:nowrap;color:${color};font-weight:600;">${arrow} ${r.priceTo.toFixed(2)}€</td>
+        </tr>`;
+    })
+    .join('');
+
   await queueAdminAlert(env, {
-    subject: `💲 ${count} cambio${count === 1 ? '' : 's'} de precio pendiente${count === 1 ? '' : 's'} — ${supplierName}`,
+    subject: `[${today}] Actualización de ${count} precio${count === 1 ? '' : 's'} — ${supplierName}`,
     html: `
-      <p>La sincronización de <strong>${supplierName}</strong> ha detectado <strong>${count}</strong> cambio${count === 1 ? '' : 's'} de precio que no se ha${count === 1 ? '' : 'n'} aplicado automáticamente.</p>
-      <p>Revísalo${count === 1 ? '' : 's'} y confírmalo${count === 1 ? '' : 's'} a mano en el panel:</p>
+      <p>La sincronización de <strong>${escapeHtml(supplierName)}</strong> ha detectado ${count}
+      cambio${count === 1 ? '' : 's'} de precio frente al actual en Shopify. <strong>No se ha aplicado
+      ningún cambio</strong> — hace falta confirmarlo a mano.</p>
+      <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:8px 0 20px;font-size:14px;">
+        <thead>
+          <tr style="text-align:left;background:#f7f6f3;">
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">Producto</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">Shopify</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ccc;">${escapeHtml(supplierName)}</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <p>Pincha en el nombre de un producto para abrirlo directamente en Shopify Admin, o revisa todo junto en el panel:</p>
       <p><a href="${adminUrl}">Ir al panel de sincronización</a></p>
     `,
   });

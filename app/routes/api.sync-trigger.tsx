@@ -73,6 +73,7 @@ export async function action({request, context}: Route.ActionArgs) {
   // construir un enlace que luego se manda por email al admin.
   // TODO (migración a victorso.com): cambiar este dominio.
   const adminUrl = new URL('/admin-interno/proveedores', 'https://www.victorso.es').toString();
+  const storeHandle = context.env.PUBLIC_STORE_DOMAIN.replace(/\.myshopify\.com$/, '');
 
   if (context.env.STELORDER_API_KEY) {
     const startedAt = new Date().toISOString();
@@ -106,7 +107,13 @@ export async function action({request, context}: Route.ActionArgs) {
       if (summary.priceChanges.length > 0) {
         await sendPriceChangesPendingEmail(context.env, {
           supplierName: 'StelOrder',
-          count: summary.priceChanges.length,
+          storeHandle,
+          rows: summary.priceChanges.map((r) => ({
+            title: r.catalogVariant.title || r.product.name,
+            productId: r.catalogVariant.productId,
+            priceFrom: r.priceFrom,
+            priceTo: r.priceTo,
+          })),
           adminUrl,
         }).catch((e) => console.error('[api/sync-trigger] stelorder price-pending email', e));
       }
@@ -163,7 +170,18 @@ export async function action({request, context}: Route.ActionArgs) {
       if (summary.pendingPriceChanges > 0) {
         await sendPriceChangesPendingEmail(context.env, {
           supplierName: 'StelOrder (por SKU)',
-          count: summary.pendingPriceChanges,
+          storeHandle,
+          rows: summary.rows
+            .filter((r) => r.status === 'matched' && r.priceChange)
+            .map((r) => {
+              const row = r as Extract<typeof r, {status: 'matched'}>;
+              return {
+                title: row.title,
+                productId: row.productId,
+                priceFrom: row.priceChange!.from,
+                priceTo: row.priceChange!.to,
+              };
+            }),
           adminUrl,
         }).catch((e) => console.error('[api/sync-trigger] stelorder-sku price-pending email', e));
       }
@@ -255,7 +273,6 @@ export async function action({request, context}: Route.ActionArgs) {
       });
 
       if (toNotify.length > 0) {
-        const storeHandle = context.env.PUBLIC_STORE_DOMAIN.replace(/\.myshopify\.com$/, '');
         await sendDistributorPriceWatchEmail(context.env, {
           supplierName: name,
           storeHandle,
@@ -315,9 +332,10 @@ export async function action({request, context}: Route.ActionArgs) {
           const row = r as Extract<typeof r, {status: 'matched'}>;
           return {inventoryItemId: row.inventoryItemId, quantity: row.changes.stock!.to};
         });
-      const pendingPriceChanges = summary.rows.filter(
+      const priceChangeRows = summary.rows.filter(
         (r) => r.status === 'matched' && r.changes.price,
-      ).length;
+      ) as Array<Extract<(typeof summary.rows)[number], {status: 'matched'}>>;
+      const pendingPriceChanges = priceChangeRows.length;
 
       const stockResult = await applyStockChanges(context.env, locationId, stockChanges);
 
@@ -349,7 +367,13 @@ export async function action({request, context}: Route.ActionArgs) {
       if (pendingPriceChanges > 0) {
         await sendPriceChangesPendingEmail(context.env, {
           supplierName: config.name,
-          count: pendingPriceChanges,
+          storeHandle,
+          rows: priceChangeRows.map((r) => ({
+            title: r.title,
+            productId: r.productId,
+            priceFrom: r.changes.price!.from,
+            priceTo: r.changes.price!.to,
+          })),
           adminUrl,
         }).catch((e) => console.error('[api/sync-trigger]', id, 'price-pending email', e));
       }
