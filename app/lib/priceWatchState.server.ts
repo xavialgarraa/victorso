@@ -1,22 +1,30 @@
 import {deleteDoc, listDocs, setDoc} from '~/lib/firestore.server';
 
 /**
- * Para los distribuidores "solo vigilancia" (Zentralmedia, Midwich — ver
- * DISTRIBUTOR_PRICE_WATCH_SUPPLIERS en api.sync-trigger.tsx): sin esto, la
- * vigilancia de precio compara cada noche el precio de HOY del
- * distribuidor contra el precio actual de Shopify, y si Víctor decide no
- * subir/bajar el precio en Shopify, esa diferencia se queda igual noche
- * tras noche — y sin este tracking el aviso se repetiría cada noche para
- * siempre por el mismo cambio, aunque ya se haya visto.
+ * Compartido por TODOS los avisos de precio pendiente por email —
+ * Zentralmedia/Midwich (vigilancia de distribuidor) y también StelOrder,
+ * StelOrder por SKU y Walkasse (ver api.sync-trigger.tsx): sin esto, cada
+ * noche se compara el precio de HOY de la fuente contra el precio actual
+ * de Shopify, y si Víctor decide no subir/bajar el precio en Shopify, esa
+ * diferencia se queda igual noche tras noche — y sin este tracking el
+ * aviso se repetiría cada noche para siempre por el mismo cambio, aunque
+ * ya se haya visto.
  *
  * Un documento por producto con un hueco de precio sin resolver — lo que
- * guarda es el precio del DISTRIBUIDOR la última vez que se avisó (para
- * detectar si hoy ha cambiado de verdad, no solo seguir sin coincidir con
- * Shopify) y desde cuándo está abierto ese hueco (para dejar de avisar
- * pasados unos días, asumiendo que Víctor ya ha decidido no tocar el
- * precio). El documento se borra solo en cuanto el precio de Shopify
- * alcanza al del distribuidor (hueco resuelto) — si vuelve a abrirse un
- * hueco después, empieza de cero.
+ * guarda es el precio de la FUENTE (distribuidor/StelOrder/Walkasse) la
+ * última vez que se avisó (para detectar si hoy ha cambiado de verdad, no
+ * solo seguir sin coincidir con Shopify) y desde cuándo está abierto ese
+ * hueco (para dejar de avisar pasados unos días, asumiendo que Víctor ya
+ * ha decidido no tocar el precio). El documento se borra solo en cuanto el
+ * precio de Shopify alcanza al de la fuente (hueco resuelto) — si vuelve a
+ * abrirse un hueco después, empieza de cero. Esto SOLO afecta al correo:
+ * el panel de admin siempre sigue mostrando el diff en vivo, tenga o no
+ * correo esa noche.
+ *
+ * El campo "ean" identifica el producto dentro de cada proveedor — es un
+ * EAN de verdad para Zentralmedia/Midwich/Walkasse/StelOrder, pero para
+ * StelOrder por SKU (que no cruza por EAN) se reutiliza ese mismo campo
+ * para guardar el SKU, igual que ya hace skuSyncSummaryToRunDetails.
  */
 const COLLECTION = 'distributor_price_watch_state';
 

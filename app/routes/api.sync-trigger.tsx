@@ -105,17 +105,38 @@ export async function action({request, context}: Route.ActionArgs) {
         errors: [...stockResult.errors, ...creationResult.errors.map((e) => `${e.name}: ${e.message}`)],
       });
       if (summary.priceChanges.length > 0) {
-        await sendPriceChangesPendingEmail(context.env, {
-          supplierName: 'StelOrder',
-          storeHandle,
-          rows: summary.priceChanges.map((r) => ({
-            title: r.catalogVariant.title || r.product.name,
-            productId: r.catalogVariant.productId,
-            priceFrom: r.priceFrom,
-            priceTo: r.priceTo,
-          })),
-          adminUrl,
-        }).catch((e) => console.error('[api/sync-trigger] stelorder price-pending email', e));
+        // Mismo recordatorio de 7 días con silencio automático que la
+        // vigilancia de precio de distribuidores (ver priceWatchState.server.ts)
+        // — sin esto, un precio que Víctor decide no tocar se repetiría en
+        // el correo cada noche para siempre. Esto SOLO afecta al correo: el
+        // panel (/admin-interno/proveedores) sigue mostrando siempre el
+        // diff en vivo, tenga o no correo esa noche.
+        const stelorderStates = await listPriceWatchStates(context.env, 'stelorder');
+        const stelorderItems = summary.priceChanges.map((r) => ({
+          ean: r.product.barcode,
+          priceFrom: r.priceFrom,
+          priceTo: r.priceTo,
+        }));
+        const stelorderDecisions = decidePriceWatchNotifications(stelorderItems, stelorderStates, new Date());
+        const stelorderDecisionByEan = new Map(stelorderDecisions.map((d) => [d.ean, d]));
+        await applyPriceWatchDecisions(context.env, 'stelorder', stelorderItems, stelorderDecisions, stelorderStates, new Date());
+
+        const stelorderToNotify = summary.priceChanges.filter(
+          (r) => stelorderDecisionByEan.get(r.product.barcode)?.action !== 'silence',
+        );
+        if (stelorderToNotify.length > 0) {
+          await sendPriceChangesPendingEmail(context.env, {
+            supplierName: 'StelOrder',
+            storeHandle,
+            rows: stelorderToNotify.map((r) => ({
+              title: r.catalogVariant.title || r.product.name,
+              productId: r.catalogVariant.productId,
+              priceFrom: r.priceFrom,
+              priceTo: r.priceTo,
+            })),
+            adminUrl,
+          }).catch((e) => console.error('[api/sync-trigger] stelorder price-pending email', e));
+        }
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Error desconocido.';
@@ -168,22 +189,32 @@ export async function action({request, context}: Route.ActionArgs) {
         errors: stockResult.errors,
       });
       if (summary.pendingPriceChanges > 0) {
-        await sendPriceChangesPendingEmail(context.env, {
-          supplierName: 'StelOrder (por SKU)',
-          storeHandle,
-          rows: summary.rows
-            .filter((r) => r.status === 'matched' && r.priceChange)
-            .map((r) => {
-              const row = r as Extract<typeof r, {status: 'matched'}>;
-              return {
-                title: row.title,
-                productId: row.productId,
-                priceFrom: row.priceChange!.from,
-                priceTo: row.priceChange!.to,
-              };
-            }),
-          adminUrl,
-        }).catch((e) => console.error('[api/sync-trigger] stelorder-sku price-pending email', e));
+        // Mismo recordatorio de 7 días que StelOrder y la vigilancia de
+        // distribuidores — ver comentario en el bloque de StelOrder más
+        // arriba. Aquí no hay EAN (cruce por SKU), se usa el SKU como clave.
+        const skuPriceRows = (summary.rows.filter((r) => r.status === 'matched' && r.priceChange) as Array<
+          Extract<(typeof summary.rows)[number], {status: 'matched'}>
+        >);
+        const skuStates = await listPriceWatchStates(context.env, 'stelorder-sku');
+        const skuItems = skuPriceRows.map((r) => ({ean: r.sku, priceFrom: r.priceChange!.from, priceTo: r.priceChange!.to}));
+        const skuDecisions = decidePriceWatchNotifications(skuItems, skuStates, new Date());
+        const skuDecisionBySku = new Map(skuDecisions.map((d) => [d.ean, d]));
+        await applyPriceWatchDecisions(context.env, 'stelorder-sku', skuItems, skuDecisions, skuStates, new Date());
+
+        const skuToNotify = skuPriceRows.filter((r) => skuDecisionBySku.get(r.sku)?.action !== 'silence');
+        if (skuToNotify.length > 0) {
+          await sendPriceChangesPendingEmail(context.env, {
+            supplierName: 'StelOrder (por SKU)',
+            storeHandle,
+            rows: skuToNotify.map((r) => ({
+              title: r.title,
+              productId: r.productId,
+              priceFrom: r.priceChange!.from,
+              priceTo: r.priceChange!.to,
+            })),
+            adminUrl,
+          }).catch((e) => console.error('[api/sync-trigger] stelorder-sku price-pending email', e));
+        }
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Error desconocido.';
@@ -365,17 +396,32 @@ export async function action({request, context}: Route.ActionArgs) {
         errors: stockResult.errors,
       });
       if (pendingPriceChanges > 0) {
-        await sendPriceChangesPendingEmail(context.env, {
-          supplierName: config.name,
-          storeHandle,
-          rows: priceChangeRows.map((r) => ({
-            title: r.title,
-            productId: r.productId,
-            priceFrom: r.changes.price!.from,
-            priceTo: r.changes.price!.to,
-          })),
-          adminUrl,
-        }).catch((e) => console.error('[api/sync-trigger]', id, 'price-pending email', e));
+        // Mismo recordatorio de 7 días que StelOrder — ver comentario en
+        // ese bloque más arriba.
+        const walkasseStates = await listPriceWatchStates(context.env, id);
+        const walkasseItems = priceChangeRows.map((r) => ({
+          ean: r.ean,
+          priceFrom: r.changes.price!.from,
+          priceTo: r.changes.price!.to,
+        }));
+        const walkasseDecisions = decidePriceWatchNotifications(walkasseItems, walkasseStates, new Date());
+        const walkasseDecisionByEan = new Map(walkasseDecisions.map((d) => [d.ean, d]));
+        await applyPriceWatchDecisions(context.env, id, walkasseItems, walkasseDecisions, walkasseStates, new Date());
+
+        const walkasseToNotify = priceChangeRows.filter((r) => walkasseDecisionByEan.get(r.ean)?.action !== 'silence');
+        if (walkasseToNotify.length > 0) {
+          await sendPriceChangesPendingEmail(context.env, {
+            supplierName: config.name,
+            storeHandle,
+            rows: walkasseToNotify.map((r) => ({
+              title: r.title,
+              productId: r.productId,
+              priceFrom: r.changes.price!.from,
+              priceTo: r.changes.price!.to,
+            })),
+            adminUrl,
+          }).catch((e) => console.error('[api/sync-trigger]', id, 'price-pending email', e));
+        }
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Error desconocido.';
