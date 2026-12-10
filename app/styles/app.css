@@ -927,6 +927,14 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 @media (min-width: 1000px) { .catrow__label { font-size: 1.25rem; } }
 
 /* ---------- /collections: todas las categorías, sin límite ---------- */
+/* Agrupadas por el menú "Categorías" de Shopify (ver loader) en vez de
+   un único listado alfabético — cada sección es una categoría principal
+   con sus subcategorías, para que no sea un muro plano de tarjetas. */
+.catgroups { display: flex; flex-direction: column; gap: 36px; }
+.catgroup__title {
+  font-family: var(--font-display); font-size: 1.15rem; font-weight: 700;
+  margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+}
 .catgrid-all { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .catgrid-all .catrow__card { width: 100%; }
 @media (min-width: 560px) { .catgrid-all { grid-template-columns: repeat(3, 1fr); } }

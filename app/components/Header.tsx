@@ -9,6 +9,7 @@ import {
   findCategoriesMenuItem,
   toRelativeUrl,
   collectionHandleFromUrl,
+  NAV_STANDALONE_HANDLES,
   type ShopifyMenuItemLike,
 } from '~/lib/categoryMenu';
 import {ThemeToggle} from '~/components/ThemeToggle';
@@ -212,11 +213,6 @@ function buildCategoryTiles(
     .filter((t): t is MegaMenuTile => t !== null);
   return items.length > 0 ? items : null;
 }
-
-// Handles que se quedan como link suelto en la barra en vez de pasar
-// por el bucle de categorías de abajo — OUTLET no es una categoría de
-// producto con subcategorías, es una sección especial (ofertas).
-const NAV_STANDALONE_HANDLES = ['outlet'];
 
 function useNavLinks(
   collections: NavCollection[] = [],

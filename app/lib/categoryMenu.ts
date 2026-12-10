@@ -32,6 +32,13 @@ export type MinimalShopifyMenu = {
 
 export type CategoryRef = {title: string; handle: string};
 
+// Handles que son su propio item suelto en la barra en vez de colgar del
+// menú "Categorías" — OUTLET no es una categoría de producto con
+// subcategorías, es una sección especial (ofertas). Compartido por
+// Header.tsx (la barra) y collections._index.tsx (el directorio
+// completo), para que ninguno de los dos lo trate como "sin clasificar".
+export const NAV_STANDALONE_HANDLES = ['outlet'];
+
 /** Quita el dominio de una URL de menú de Shopify (siempre viene absoluta,
  * tipo https://tienda.myshopify.com/collections/altavoces) para poder
  * usarla con <NavLink>/<Link> de React Router. */
