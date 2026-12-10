@@ -13,7 +13,7 @@ export type ServiceRequest = {
 };
 
 /** Guarda la solicitud siempre en Firestore, para no perder el lead aunque
- * el envío del email falle o RESEND_API_KEY no esté configurado todavía. */
+ * el envío del email falle. */
 export async function createServiceRequest(
   env: Env,
   data: {name: string; contact: string; type: ServiceRequestType; message: string},

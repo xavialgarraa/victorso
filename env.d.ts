@@ -17,9 +17,6 @@ declare global {
     // Secreto para verificar la firma de los webhooks de Shopify (el mismo
     // "Client secret" de la app usada para el token de arriba).
     SHOPIFY_WEBHOOK_SECRET?: string;
-    // Email transaccional (Resend) para el envío real del aviso de restock.
-    RESEND_API_KEY?: string;
-    RESEND_FROM_EMAIL?: string;
     // A qué email llegan los avisos de "Solicitar presupuesto" (servicio
     // técnico / instalaciones). Si no se pone, se usa info@victorso.com.
     SERVICE_REQUEST_TO_EMAIL?: string;

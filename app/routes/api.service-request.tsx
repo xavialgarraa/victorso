@@ -41,7 +41,7 @@ export async function action({request, context}: Route.ActionArgs) {
   }
 
   // El email es "mejor esfuerzo": la solicitud ya ha quedado guardada
-  // aunque RESEND_API_KEY no esté configurado o el envío falle.
+  // aunque el envío falle.
   try {
     await sendServiceRequestEmail(context.env, {name, contact, type, message});
   } catch (error) {

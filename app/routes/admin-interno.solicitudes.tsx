@@ -36,7 +36,7 @@ export default function AdminSolicitudes() {
       <h1>Solicitudes de presupuesto ({requests.length})</h1>
       <p style={{color: '#6b6b73', fontSize: '.9rem'}}>
         Servicio técnico e instalaciones pedidos desde la web (formulario de "Solicitar presupuesto").
-        Si RESEND_API_KEY no está configurado, este listado es la única forma de verlas.
+        Si el correo de aviso no llega por algún motivo, este listado es la única forma de verlas.
       </p>
 
       {requests.length === 0 ? (
