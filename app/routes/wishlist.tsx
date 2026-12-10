@@ -1,8 +1,9 @@
 import {useEffect} from 'react';
-import {useFetcher} from 'react-router';
+import {Link, useFetcher} from 'react-router';
 import type {Route} from './+types/wishlist';
 import type {ProductCardFragment} from 'storefrontapi.generated';
 import {ProductCard} from '~/components/ProductCard';
+import {Icon} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {useWishlistHandles} from '~/lib/wishlist';
 
@@ -41,12 +42,24 @@ export default function WishlistPage() {
         <div className="breadcrumb">
           <a href="/">{t('breadcrumbHome')}</a> / {t('wishlistTitle')}
         </div>
-        <div className="section__head">
-          <h1>{t('wishlistTitle')}</h1>
+        <div className="wishlist-head">
+          <span className="wishlist-head__icon">
+            <Icon name="heart" />
+          </span>
+          <div>
+            <h1>{t('wishlistTitle')}</h1>
+            {handles.length > 0 && <p className="wishlist-head__count">{t('wishlistCount', handles.length)}</p>}
+          </div>
         </div>
         {handles.length === 0 ? (
-          <div className="empty-state">
+          <div className="empty-state wishlist-empty">
+            <span className="wishlist-empty__icon">
+              <Icon name="heart" />
+            </span>
             <p>{t('wishlistEmpty')}</p>
+            <Link className="btn btn--primary" to="/collections/all" prefetch="viewport">
+              {t('wishlistBrowseCta')}
+            </Link>
           </div>
         ) : (
           <div className="prodgrid">
