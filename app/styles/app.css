@@ -921,7 +921,6 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 /* Las carátulas elegidas a mano ya suelen llevar el nombre escrito
    encima — el rótulo por código sólo hace falta en las automáticas. */
 .catrow__card:not(.catrow__card--plain) .catrow__label { display: none; }
-.catrow__icon { position: absolute; top: 8px; left: 8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; background: rgba(12,12,14,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; font-size: .85rem; padding: 6px; box-sizing: border-box; }
 .catrow__arrow { display: none; }
 @media (min-width: 640px) { .catrow__card { width: 136px; } .catrow__label { font-size: 1.1rem; } }
 @media (min-width: 1000px) { .catrow__label { font-size: 1.25rem; } }
@@ -955,7 +954,6 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
      fila y la deja gigante en vez de una franja de 60px. */
   .catrow__card img { position: absolute; inset: 0; opacity: .4; }
   .catrow__card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.85), rgba(0,0,0,.55)); }
-  .catrow__icon { display: none; }
   .catrow__label {
     position: relative; inset: auto; left: auto; right: auto; bottom: auto; z-index: 2;
     flex: 1; padding: 12px 16px; font-size: .9rem;

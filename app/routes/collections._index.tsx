@@ -1,6 +1,5 @@
 import {useLoaderData, Link} from 'react-router';
 import type {Route} from './+types/collections._index';
-import {Icon, type IconName} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {listCategoryCovers} from '~/lib/categoryCovers.server';
 import {MENU_FRAGMENT} from '~/lib/fragments';
@@ -104,18 +103,6 @@ export const meta: Route.MetaFunction = () => [
   {title: 'Todas las categorías — Victor So Professional'},
 ];
 
-function categoryIcon(title: string): IconName {
-  const t = title.toLowerCase();
-  if (t.includes('dj')) return 'sliders';
-  if (t.includes('sonido') || t.includes('altavo') || t.includes('acúst') || t.includes('acust')) return 'speaker';
-  if (t.includes('auricular')) return 'headphones';
-  if (t.includes('cable')) return 'plug';
-  if (t.includes('estudio') || t.includes('micro')) return 'mic';
-  if (t.includes('flight') || t.includes('case') || t.includes('bolsa') || t.includes('malet')) return 'suitcase';
-  if (t.includes('outlet')) return 'tag';
-  return 'tag';
-}
-
 function CategoryGrid({items}: {items: CatalogItem[]}) {
   return (
     <div className="catgrid-all">
@@ -125,7 +112,6 @@ function CategoryGrid({items}: {items: CatalogItem[]}) {
           className={`catrow__card${c.hasCustomCover ? '' : ' catrow__card--plain'}`}
           to={`/collections/${c.handle}`}
         >
-          <Icon name={categoryIcon(c.title)} className="catrow__icon" />
           {c.photo && <img src={c.photo.url} alt={c.photo.altText ?? c.title} loading="lazy" />}
           <span className="catrow__label">{c.title}</span>
         </Link>

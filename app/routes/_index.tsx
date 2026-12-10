@@ -10,7 +10,7 @@ import {QuoteForm} from '~/components/QuoteForm';
 import {GOOGLE_REVIEWS_URL, RatingBadge, Testimonials} from '~/components/Testimonials';
 import {BrandsTicker} from '~/components/BrandsTicker';
 import {FeaturedProducts} from '~/components/FeaturedProducts';
-import {Icon, type IconName} from '~/lib/icons';
+import {Icon} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {getHeroSettings, listHeroSlides} from '~/lib/heroSlides.server';
 import {listFaqItems} from '~/lib/faq.server';
@@ -201,18 +201,6 @@ export async function loader({context, request}: Route.LoaderArgs) {
   };
 }
 
-function categoryIcon(title: string): IconName {
-  const t = title.toLowerCase();
-  if (t.includes('dj')) return 'sliders';
-  if (t.includes('sonido') || t.includes('altavo') || t.includes('acúst') || t.includes('acust')) return 'speaker';
-  if (t.includes('auricular')) return 'headphones';
-  if (t.includes('cable')) return 'plug';
-  if (t.includes('estudio') || t.includes('micro')) return 'mic';
-  if (t.includes('flight') || t.includes('case') || t.includes('bolsa') || t.includes('malet')) return 'suitcase';
-  if (t.includes('outlet')) return 'tag';
-  return 'tag';
-}
-
 export default function Homepage() {
   const {newest, bestselling, offers, bestsellers, collections, catColumns, manualSlides, heroSettings, linkedProducts, faq} =
     useLoaderData<typeof loader>();
@@ -391,7 +379,6 @@ export default function Homepage() {
                   className={`catrow__card${hasCustomCover ? '' : ' catrow__card--plain'}`}
                   to={`/collections/${c.handle}`}
                 >
-                  <Icon name={categoryIcon(c.title)} className="catrow__icon" />
                   {photo && <img src={photo.url} alt={photo.altText ?? c.title} loading="lazy" />}
                   <span className="catrow__label">{c.title}</span>
                   <Icon name="arrowRight" className="catrow__arrow" />
