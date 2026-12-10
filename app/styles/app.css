@@ -930,6 +930,10 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
    un único listado alfabético — cada sección es una categoría principal
    con sus subcategorías, para que no sea un muro plano de tarjetas. */
 .catgroups { display: flex; flex-direction: column; gap: 36px; }
+/* El section__head ya suma su propio margin-bottom (22px) al gap de
+   .catgroups (36px) — sin esto, quedaba un hueco doble (~58px) entre el
+   título "Todas las categorías" y la primera sección. */
+.catgroups > .section__head { margin-bottom: 0; }
 .catgroup__title {
   font-family: var(--font-display); font-size: 1.15rem; font-weight: 700;
   margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);

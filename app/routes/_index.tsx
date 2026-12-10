@@ -168,7 +168,12 @@ export async function loader({context, request}: Route.LoaderArgs) {
     : (bestsellersFallback[0] ?? products.nodes[0] ?? null);
   const bestsellers = heroSettings.useRealBestsellers ? products.nodes.slice(0, 8) : bestsellersFallback;
   const collectionsWithProducts = collections.nodes
-    .filter((c) => groupHandles.has(c.handle))
+    // productsFor ya mira tanto el producto propio como el de sus
+    // subcategorías (ver nota de arriba) — así no se cuelan categorías
+    // "bare" de verdad vacías (ej. Iluminación, sin productos en ninguna
+    // de sus subcategorías todavía) con una carátula de "en construcción"
+    // puesta a mano solo para disimular el hueco.
+    .filter((c) => groupHandles.has(c.handle) && productsFor(c).length > 0)
     // Tope de 10 (2 filas de 5) para que las tarjetas salgan grandes — si
     // hay más categorías de las que caben aquí, "Ver todas las categorías"
     // lleva a /collections, que sí las muestra todas sin límite.
