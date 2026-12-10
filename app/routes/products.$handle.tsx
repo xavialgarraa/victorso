@@ -13,6 +13,7 @@ import {ProductPrice} from '~/components/ProductPrice';
 import {ProductGallery} from '~/components/ProductGallery';
 import {ProductForm} from '~/components/ProductForm';
 import {ProductCard} from '~/components/ProductCard';
+import {WishlistButton} from '~/components/WishlistButton';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {PRODUCT_CARD_FRAGMENT} from '~/lib/fragments';
 import {Icon} from '~/lib/icons';
@@ -195,7 +196,10 @@ export default function Product() {
 
         <div className="pdp__info">
           {vendor && <div className="pdp__vendor">{vendor}</div>}
-          <h1 className="pdp__title">{title}</h1>
+          <div className="pdp__title-row">
+            <h1 className="pdp__title">{title}</h1>
+            <WishlistButton handle={product.handle} className="pdp__wishlist" />
+          </div>
           <ReviewsRatingLine reviews={reviews} />
 
           <div className="pdp__price" id="pdpPrice">

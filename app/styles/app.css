@@ -977,6 +977,23 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 .pcard__imgwrap img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s var(--ease); }
 .pcard:hover .pcard__imgwrap img { transform: scale(1.06); }
 .pcard__badges { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+.pcard__wishlist { position: absolute; top: 8px; right: 8px; z-index: 2; }
+/* Botón de favoritos, reutilizado en tarjetas (grid) y en la ficha de
+   producto (ver WishlistButton) — corazón de contorno que se rellena en
+   rojo cuando está guardado. */
+.wishlist-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+  /* Igual que el resto de badges sobre foto de producto: círculo oscuro
+     semitransparente con icono blanco, independiente del tema de la web
+     (va sobre una foto, no sobre el fondo de la página). */
+  background: rgba(12,12,14,.55); color: #fff;
+  transition: transform .15s ease, color .15s ease, background .15s ease;
+}
+.wishlist-btn:hover { transform: scale(1.08); }
+.wishlist-btn .icon svg { width: 18px; height: 18px; }
+.wishlist-btn.active { color: var(--red); }
+.wishlist-btn.active .icon svg { fill: var(--red); }
 .badge { font-size: .65rem; font-weight: 800; letter-spacing: .3px; padding: 4px 8px; border-radius: 5px; color: #fff; text-transform: uppercase; }
 .badge--offer { background: var(--red); }
 .badge--outlet { background: var(--text); color: var(--bg); }
@@ -1347,7 +1364,12 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 .pdp__thumbs img { width: 100%; height: 100%; object-fit: cover; }
 
 .pdp__vendor { color: var(--red); font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .5px; }
-.pdp__title { font-size: 1.5rem; margin: 6px 0 10px; color: var(--text); }
+.pdp__title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 0 10px; }
+.pdp__title { font-size: 1.5rem; margin: 0; color: var(--text); }
+/* En la ficha va sobre el fondo de la página, no sobre una foto — fondo
+   plano en vez del círculo oscuro semitransparente que usan las tarjetas. */
+.pdp__wishlist.wishlist-btn { flex-shrink: 0; background: var(--surface-alt); color: var(--text-muted); box-shadow: none; }
+.pdp__wishlist.wishlist-btn.active { color: var(--red); }
 .pdp__rating { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--text-muted); margin-bottom: 14px; }
 .pdp__rating .stars { color: var(--red); }
 .pdp__price { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }

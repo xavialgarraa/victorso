@@ -3,6 +3,7 @@ import {Image, Money} from '@shopify/hydrogen';
 import type {ProductCardFragment} from 'storefrontapi.generated';
 import {AddToCartButton} from '~/components/AddToCartButton';
 import {useAside} from '~/components/Aside';
+import {WishlistButton} from '~/components/WishlistButton';
 import {Icon} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {parseReviewStats} from '~/lib/reviewStats';
@@ -31,6 +32,7 @@ export function ProductCard({product}: {product: ProductCardFragment}) {
     <article className="pcard">
       <Link to={`/products/${product.handle}`} prefetch="intent">
         <div className="pcard__imgwrap">
+          <WishlistButton handle={product.handle} className="pcard__wishlist" />
           {(hasOffer || !variant?.availableForSale || lowStock) && (
             <div className="pcard__badges">
               {hasOffer && <span className="badge badge--offer">-{pct}%</span>}

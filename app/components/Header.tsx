@@ -5,6 +5,7 @@ import type {HeaderQuery, CartApiQueryFragment} from 'storefrontapi.generated';
 import {useAside} from '~/components/Aside';
 import {Icon, type IconName} from '~/lib/icons';
 import {guessCategoryIcon} from '~/lib/categoryIcons';
+import {useWishlistHandles} from '~/lib/wishlist';
 import {
   findCategoriesMenuItem,
   toRelativeUrl,
@@ -94,6 +95,7 @@ export function Header({header, isLoggedIn, cart, categoryCovers}: HeaderProps) 
           <div className="header__right">
             <HeaderSearch />
             <nav className="header__actions">
+              <WishlistNavButton />
               <CartToggle cart={cart} />
             </nav>
           </div>
@@ -872,6 +874,23 @@ function HeaderSearch() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Icono de favoritos en la cabecera, con el mismo estilo que el carrito
+ * (burbuja con el número). Solo se pinta en el cliente (useWishlistHandles
+ * devuelve [] en servidor) — no hay forma de saber desde el servidor
+ * cuántos favoritos tiene un navegador, ya que la lista vive en
+ * localStorage (ver ~/lib/wishlist). */
+function WishlistNavButton() {
+  const {t} = useI18n();
+  const handles = useWishlistHandles();
+
+  return (
+    <Link to="/wishlist" className="cart-btn" aria-label={t('wishlistTitle')} prefetch="intent">
+      <Icon name="heart" />
+      {handles.length > 0 && <span className="cart-btn__count">{handles.length}</span>}
+    </Link>
   );
 }
 
