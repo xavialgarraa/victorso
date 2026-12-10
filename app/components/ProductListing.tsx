@@ -22,6 +22,39 @@ export type ListingFilter = {
 };
 
 export type CategoryLink = {handle: string; title: string};
+export type CategoryLinkGroup = {title: string; items: CategoryLink[]};
+
+// Umbral común para "ver más" en cualquier lista de filtro (categoría,
+// marca...) — por encima de esto, una lista plana de 20-30 opciones se
+// vuelve un muro que empuja los productos fuera de la pantalla (ver
+// captura del panel de filtros). Mismo número en todos los grupos para
+// que el panel se sienta consistente.
+const FILTER_COLLAPSE_THRESHOLD = 8;
+
+/** Lista que se recorta a FILTER_COLLAPSE_THRESHOLD elementos con un
+ * "ver más" / "ver menos" al final — usado tanto por categorías como por
+ * cualquier filtro de Shopify (marca, etc.) con muchos valores. */
+function CollapsibleList<T>({items, renderItem}: {items: T[]; renderItem: (item: T) => React.ReactNode}) {
+  const {t} = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const hasMore = items.length > FILTER_COLLAPSE_THRESHOLD;
+  const visible = expanded || !hasMore ? items : items.slice(0, FILTER_COLLAPSE_THRESHOLD);
+
+  return (
+    <>
+      {visible.map(renderItem)}
+      {hasMore && (
+        <button
+          type="button"
+          className="filter-group__toggle"
+          onClick={() => setExpanded((e) => !e)}
+        >
+          {expanded ? t('showLess') : t('showMore', items.length - FILTER_COLLAPSE_THRESHOLD)}
+        </button>
+      )}
+    </>
+  );
+}
 
 type PaginationConnection = React.ComponentProps<typeof Pagination<ProductCardFragment>>['connection'];
 
@@ -35,7 +68,7 @@ export function ProductListing({
   filters,
   sortOptions,
   resultCount,
-  categoryLinks,
+  categoryGroups,
   manualPagination,
 }: {
   title: string;
@@ -43,7 +76,7 @@ export function ProductListing({
   filters: ListingFilter[];
   sortOptions: Array<{value: string; label: string}>;
   resultCount: number;
-  categoryLinks?: CategoryLink[];
+  categoryGroups?: CategoryLinkGroup[];
   manualPagination?: ManualPagination;
 }) {
   const {t} = useI18n();
@@ -146,16 +179,24 @@ export function ProductListing({
                 <Icon name="close" />
               </button>
             </div>
-            {categoryLinks && categoryLinks.length > 0 && (
+            {categoryGroups && categoryGroups.length > 0 && (
               <div className="filter-group">
                 <h4>{t('categoryLabel')}</h4>
-                <div className="filter-group__pills">
-                  {categoryLinks.map((c) => (
-                    <Link key={c.handle} className="filter-pill" to={`/collections/${c.handle}`}>
-                      {c.title}
-                    </Link>
-                  ))}
-                </div>
+                {categoryGroups.map((group) => (
+                  <div className="filter-group__sub" key={group.title}>
+                    <h5>{group.title}</h5>
+                    <div className="filter-group__pills">
+                      <CollapsibleList
+                        items={group.items}
+                        renderItem={(c) => (
+                          <Link key={c.handle} className="filter-pill" to={`/collections/${c.handle}`}>
+                            {c.title}
+                          </Link>
+                        )}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
             {priceFilter && priceFilter.values[0] && (
@@ -168,16 +209,19 @@ export function ProductListing({
             {otherFilters.map((f) => (
                 <div className="filter-group" key={f.id}>
                   <h4>{f.label}</h4>
-                  {f.values.map((v) => (
-                    <label key={v.id}>
-                      <input
-                        type="checkbox"
-                        checked={selectedFilters.has(v.input)}
-                        onChange={() => toggleFilter(v.input)}
-                      />
-                      {v.label} ({v.count})
-                    </label>
-                  ))}
+                  <CollapsibleList
+                    items={f.values}
+                    renderItem={(v) => (
+                      <label key={v.id}>
+                        <input
+                          type="checkbox"
+                          checked={selectedFilters.has(v.input)}
+                          onChange={() => toggleFilter(v.input)}
+                        />
+                        {v.label} ({v.count})
+                      </label>
+                    )}
+                  />
                 </div>
               ))}
             <div className="filter-group filter-group--perpage">

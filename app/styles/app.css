@@ -1123,9 +1123,22 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
   color: var(--text); appearance: none; -webkit-appearance: none; cursor: pointer;
 }
 .filters__apply { margin-top: 4px; }
-.filter-group__pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-group__pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filter-pill { display: inline-flex; padding: 6px 14px; border-radius: 30px; border: 1px solid var(--border-strong); font-size: .8rem; font-weight: 600; color: var(--text-muted); transition: border-color .15s ease, color .15s ease, background .15s ease; }
 .filter-pill:hover, .filter-pill.active { border-color: var(--red); color: var(--red); background: rgba(227,6,19,.08); }
+/* Categorías agrupadas dentro del filtro (ver ProductListing) — cada
+   subgrupo con su propio rótulo, más pequeño que el título del filtro. */
+.filter-group__sub { margin-bottom: 14px; }
+.filter-group__sub:last-child { margin-bottom: 0; }
+.filter-group__sub h5 { font-size: .74rem; margin: 0 0 8px; color: var(--text-muted); font-weight: 600; }
+/* "Ver más" / "Ver menos" al final de cualquier lista de filtro larga
+   (categorías, marca...) — evita que un filtro con 20-30 opciones empuje
+   el resto del panel (y los productos) fuera de la pantalla. */
+.filter-group__toggle {
+  display: block; width: 100%; text-align: left; padding: 6px 4px; margin-top: 2px;
+  font-size: .82rem; font-weight: 600; color: var(--red); background: none; border: none; cursor: pointer;
+}
+.filter-group__toggle:hover { text-decoration: underline; }
 .price-inputs { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: .85rem; font-weight: 700; color: var(--text); margin-top: 10px; }
 .price-inputs input { width: 100%; padding: 8px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: .85rem; background: var(--surface); color: var(--text); }
 

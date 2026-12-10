@@ -1,8 +1,9 @@
 import type {Route} from './+types/collections.all';
 import {useLoaderData} from 'react-router';
-import {PRODUCT_CARD_FRAGMENT} from '~/lib/fragments';
-import {ProductListing, type ListingFilter} from '~/components/ProductListing';
+import {PRODUCT_CARD_FRAGMENT, MENU_FRAGMENT} from '~/lib/fragments';
+import {ProductListing, type ListingFilter, type CategoryLinkGroup} from '~/components/ProductListing';
 import {useI18n} from '~/lib/i18n';
+import {findCategoriesMenuItem, categoryGroups, subcategoriesOf} from '~/lib/categoryMenu';
 
 export const meta: Route.MetaFunction = () => {
   const description =
@@ -42,10 +43,41 @@ export async function loader({context, request}: Route.LoaderArgs) {
     cache: storefront.CacheShort(),
   });
 
-  const collectionsData = await storefront.query(CATEGORY_LINKS_QUERY);
-  const categoryLinks = collectionsData.collections.nodes
-    .filter((c) => c.handle !== 'frontpage' && c.products.nodes.length > 0)
-    .map((c) => ({handle: c.handle, title: c.title}));
+  const collectionsData = await storefront.query(CATEGORY_LINKS_QUERY, {
+    variables: {headerMenuHandle: 'main-menu'},
+  });
+  const realCollections = collectionsData.collections.nodes.filter(
+    (c) => c.handle !== 'frontpage' && c.handle !== 'novedades-destacadas-home' && c.products.nodes.length > 0,
+  );
+  const byHandle = new Map(realCollections.map((c) => [c.handle, {handle: c.handle, title: c.title}]));
+  const categoriesItem = findCategoriesMenuItem(collectionsData.menu);
+  const placedHandles = new Set<string>();
+  // Mismo agrupado por el menú "Categorías" de Shopify que en
+  // /collections (ver categoryMenu.ts) — la lista plana de ~30
+  // categorías sin ningún orden era el muro que mencionó Víctor.
+  const groups: CategoryLinkGroup[] = categoryGroups(categoriesItem)
+    .map((group) => {
+      placedHandles.add(group.handle);
+      const subs = subcategoriesOf(categoriesItem, group.handle)
+        .map((sub) => {
+          const item = byHandle.get(sub.handle);
+          if (!item) return null;
+          placedHandles.add(sub.handle);
+          return item;
+        })
+        .filter((i): i is {handle: string; title: string} => i !== null);
+      const own = byHandle.get(group.handle);
+      const items = own ? [own, ...subs] : subs;
+      return items.length > 0 ? {title: group.title, items} : null;
+    })
+    .filter((g): g is CategoryLinkGroup => g !== null);
+  const unclassified = realCollections
+    .map((c) => ({handle: c.handle, title: c.title}))
+    .filter((c) => !placedHandles.has(c.handle));
+  // Hardcoded en español, igual que SORT_OPTIONS más abajo en este mismo
+  // archivo — este loader no tiene locale de interfaz (eso vive en el
+  // I18nProvider del lado del cliente), así que sigue el mismo criterio.
+  if (unclassified.length > 0) groups.push({title: 'Otras categorías', items: unclassified});
 
   const allProducts = products.nodes;
 
@@ -173,13 +205,13 @@ export async function loader({context, request}: Route.LoaderArgs) {
     products: pageProducts,
     resultCount: sorted.length,
     manualPagination: {page, totalPages},
-    categoryLinks,
+    categoryGroups: groups,
     listingFilters,
   };
 }
 
 export default function Collection() {
-  const {products, resultCount, manualPagination, categoryLinks, listingFilters} =
+  const {products, resultCount, manualPagination, categoryGroups, listingFilters} =
     useLoaderData<typeof loader>();
   const {t} = useI18n();
 
@@ -192,7 +224,7 @@ export default function Collection() {
         title={t('allProducts')}
         products={products}
         filters={listingFilters}
-        categoryLinks={categoryLinks}
+        categoryGroups={categoryGroups}
         sortOptions={SORT_OPTIONS.map(({value, label}) => ({value, label}))}
         resultCount={resultCount}
         manualPagination={manualPagination}
@@ -214,8 +246,14 @@ const ALL_PRODUCTS_QUERY = `#graphql
 ` as const;
 
 const CATEGORY_LINKS_QUERY = `#graphql
-  query CategoryLinks($country: CountryCode, $language: LanguageCode)
-    @inContext(country: $country, language: $language) {
+  query CategoryLinks(
+    $country: CountryCode
+    $language: LanguageCode
+    $headerMenuHandle: String!
+  ) @inContext(country: $country, language: $language) {
+    menu(handle: $headerMenuHandle) {
+      ...Menu
+    }
     collections(first: 250, sortKey: TITLE) {
       nodes {
         handle
@@ -228,4 +266,5 @@ const CATEGORY_LINKS_QUERY = `#graphql
       }
     }
   }
+  ${MENU_FRAGMENT}
 ` as const;
