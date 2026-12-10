@@ -5,17 +5,26 @@ import {ProductListing, type ListingFilter, type CategoryLinkGroup} from '~/comp
 import {useI18n} from '~/lib/i18n';
 import {findCategoriesMenuItem, categoryGroups, subcategoriesOf} from '~/lib/categoryMenu';
 
-export const meta: Route.MetaFunction = () => {
+// El canonical apunta siempre a la página actual (?page=N incluido), no
+// solo a la página 1 — con 21 páginas de 12 productos, decirle a Google
+// que todo es "la misma" página 1 le hace ignorar el resto para rastreo;
+// cada página de resultados es contenido propio y se deja indexar como tal.
+export const meta: Route.MetaFunction = ({location}) => {
   const description =
     'Todo el catálogo de Victor So Professional: equipos DJ, sonido, iluminación y material audiovisual profesional. Envío gratis en pedidos superiores a 149€.';
+  // Solo "page" entra en el canonical — sort/view/perPage/filter son la
+  // misma página de resultados reordenada o acotada, no contenido propio
+  // que valga la pena que Google trate como una URL distinta.
+  const page = new URLSearchParams(location.search).get('page');
+  const canonicalUrl = `https://www.victorso.es${location.pathname}${page && page !== '1' ? `?page=${page}` : ''}`;
   return [
     {title: `Todos los productos — Victor So Professional`},
     {name: 'description', content: description},
-    {tagName: 'link', rel: 'canonical', href: 'https://www.victorso.es/collections/all'},
+    {tagName: 'link', rel: 'canonical', href: canonicalUrl},
     {property: 'og:type', content: 'website'},
     {property: 'og:title', content: 'Todos los productos — Victor So Professional'},
     {property: 'og:description', content: description},
-    {property: 'og:url', content: 'https://www.victorso.es/collections/all'},
+    {property: 'og:url', content: canonicalUrl},
   ];
 };
 

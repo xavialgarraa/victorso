@@ -99,9 +99,19 @@ export async function loader({context}: Route.LoaderArgs) {
   return {groups: [...groups, ...standaloneGroups], unclassified};
 }
 
-export const meta: Route.MetaFunction = () => [
-  {title: 'Todas las categorías — Victor So Professional'},
-];
+export const meta: Route.MetaFunction = () => {
+  const description =
+    'Todas las categorías de Victor So Professional: DJ, sonido, iluminación, flightcases, material de estudio y cables profesionales.';
+  return [
+    {title: 'Todas las categorías — Victor So Professional'},
+    {name: 'description', content: description},
+    {tagName: 'link', rel: 'canonical', href: 'https://www.victorso.es/collections'},
+    {property: 'og:type', content: 'website'},
+    {property: 'og:title', content: 'Todas las categorías — Victor So Professional'},
+    {property: 'og:description', content: description},
+    {property: 'og:url', content: 'https://www.victorso.es/collections'},
+  ];
+};
 
 function CategoryGrid({items}: {items: CatalogItem[]}) {
   return (
