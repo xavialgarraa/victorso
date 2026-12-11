@@ -250,9 +250,14 @@ async function regularSearch({
 
   // El texto técnico de un error de GraphQL (p. ej. de scopes/permisos de
   // la API) no se le enseña nunca tal cual al cliente — se registra para
-  // revisarlo nosotros, y en la página solo sale un aviso genérico.
+  // revisarlo nosotros. Shopify a veces devuelve algún error "de aviso"
+  // (p. ej. sobre la IP del comprador) junto con los datos completos y
+  // correctos — si el total de resultados es el esperado, ese error no
+  // afecta a lo que ve el cliente y no tiene sentido asustarlo con un
+  // aviso en pantalla; solo se muestra cuando de verdad se quedó sin
+  // resultados por su culpa.
   if (errors?.length) console.error('[search] regularSearch GraphQL errors', errors);
-  const error = errors?.length ? 'Algunos resultados no se han podido cargar, inténtalo de nuevo.' : undefined;
+  const error = errors?.length && total === 0 ? 'Algunos resultados no se han podido cargar, inténtalo de nuevo.' : undefined;
 
   return {type: 'regular', term, error, result: {total, items}};
 }

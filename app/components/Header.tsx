@@ -759,8 +759,13 @@ function HeaderSearch() {
                     />
                     {/* type="submit": el Enter del teclado y este botón
                         hacen lo mismo (envían el <form>, que ya navega a
-                        /search — ver SearchFormPredictive). */}
-                    <button type="submit" aria-label="Buscar" onClick={closeOverlay}>
+                        /search — ver SearchFormPredictive). Sin onClick
+                        aquí: cerrar el overlay en el mismo click desmonta
+                        el <form> antes de que el evento submit llegue a
+                        dispararse, así que Enter/clic no hacían nada. El
+                        overlay ya se cierra solo al cambiar de ruta (ver
+                        el useEffect de location más arriba). */}
+                    <button type="submit" aria-label="Buscar">
                       <Icon name="search" />
                     </button>
                     {/* Abre el asistente de IA ya existente (burbuja de
@@ -830,7 +835,7 @@ function HeaderSearch() {
                     </div>
                     <Link
                       className="search-suggest__all"
-                      to={`${SEARCH_ENDPOINT}?q=${term.current}`}
+                      to={`${SEARCH_ENDPOINT}?q=${encodeURIComponent(term.current)}`}
                       onClick={() => {
                         closeSearch();
                         closeOverlay();
