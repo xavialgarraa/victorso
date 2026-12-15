@@ -25,6 +25,7 @@ import {
   draftProducts,
   getPrimaryLocationId,
   getShopifyCatalogByBarcode,
+  type CatalogVariant,
 } from '~/lib/shopifyProducts.server';
 import {listRecentSyncRunsForSupplier} from '~/lib/connectors/suppliers.server';
 import {SyncRunHistoryTable} from '~/components/admin/SyncRunHistoryTable';
@@ -54,27 +55,46 @@ export async function loader({request, context}: Route.LoaderArgs) {
 
   const ftpSuppliers = SUPPLIERS.filter((s) => s.mode === 'ftp');
 
+  // Firestore (listDocs/getDoc) y la Admin API de Shopify pueden fallar
+  // puntualmente (un hipo de red, un token que justo tocaba renovar...) —
+  // antes, cualquiera de estas llamadas tiraba abajo TODA la página con un
+  // 500 ("Oops / Unexpected Server Error"), igual que le pasaba antes a
+  // Walkasse (ver el try/catch de getDistributorProducts más abajo, que sí
+  // tenía este cuidado). Con un fallo así de puntual no hay nada que
+  // "arreglar" — se registra para revisarlo si se repite, y la página se
+  // sirve igualmente con esa pieza vacía en vez de romperse entera.
   const [ftpMetas, allProducts, selection, catalog, stelOrderHistory] = await Promise.all([
     // El historial completo (14 ejecuciones) solo hace falta del
     // proveedor que se está viendo — de los demás basta la última, para
     // el punto de estado de la fila de arriba ("conectado"/"falló").
     Promise.all(
       ftpSuppliers.map(async (s) => {
-        const [meta, history] = await Promise.all([
-          getDistributorFeedMeta(context.env, s.id),
-          listDistributorSyncHistory(context.env, s.id, s.id === supplierId ? 14 : 1),
-        ]);
-        return {id: s.id, meta, history};
+        try {
+          const [meta, history] = await Promise.all([
+            getDistributorFeedMeta(context.env, s.id),
+            listDistributorSyncHistory(context.env, s.id, s.id === supplierId ? 14 : 1),
+          ]);
+          return {id: s.id, meta, history};
+        } catch (error) {
+          console.error(`[admin-interno/distribuidores] ftpMeta/history(${s.id}) falló`, error);
+          return {id: s.id, meta: null, history: []};
+        }
       }),
     ),
     getDistributorProducts(context.env, supplierId),
     getSelection(context.env, supplierId),
-    getShopifyCatalogByBarcode(context.env),
+    getShopifyCatalogByBarcode(context.env).catch((error) => {
+      console.error('[admin-interno/distribuidores] getShopifyCatalogByBarcode falló', error);
+      return new Map<string, CatalogVariant>();
+    }),
     // StelOrder no es un distribuidor de los de esta página (no hay EANs
     // que marcar a mano, va solo por el cron) — pero Víctor pidió ver su
     // historial desde aquí también, igual que ya se veía en
     // /admin-interno/historial, con el mismo desplegable de detalle.
-    listRecentSyncRunsForSupplier(context.env, ['stelorder', 'stelorder-sku'], 14),
+    listRecentSyncRunsForSupplier(context.env, ['stelorder', 'stelorder-sku'], 14).catch((error) => {
+      console.error('[admin-interno/distribuidores] listRecentSyncRunsForSupplier falló', error);
+      return [];
+    }),
   ]);
 
   // Productos cuyo EAN ya existe en Shopify — para Walkasse esto es "ya se
@@ -118,16 +138,24 @@ export async function loader({request, context}: Route.LoaderArgs) {
   // <Suspense>/<Await> en el componente de abajo.
   const overviewSelection = Promise.all(
     SUPPLIERS.map(async (s) => {
-      if (s.mode === 'live') {
-        if (s.id === supplierId) {
-          return {id: s.id, selectedCount: connectedEans.size};
+      try {
+        if (s.mode === 'live') {
+          if (s.id === supplierId) {
+            return {id: s.id, selectedCount: connectedEans.size};
+          }
+          const products = await getDistributorProducts(context.env, s.id);
+          return {id: s.id, selectedCount: products.filter((p) => catalog.has(p.ean)).length};
         }
-        const products = await getDistributorProducts(context.env, s.id);
-        return {id: s.id, selectedCount: products.filter((p) => catalog.has(p.ean)).length};
+        if (s.id === supplierId) return {id: s.id, selectedCount: selectedEans.size};
+        const sel = await getSelection(context.env, s.id);
+        return {id: s.id, selectedCount: sel?.selectedEans.length ?? 0};
+      } catch (error) {
+        // Esto se renderiza vía <Suspense>/<Await> aparte del resto de la
+        // página (ver más abajo) — sin este catch, un fallo aquí (p. ej.
+        // Firestore) rechazaría la promesa y podía tirar también esa parte.
+        console.error(`[admin-interno/distribuidores] overviewSelection(${s.id}) falló`, error);
+        return {id: s.id, selectedCount: 0};
       }
-      if (s.id === supplierId) return {id: s.id, selectedCount: selectedEans.size};
-      const sel = await getSelection(context.env, s.id);
-      return {id: s.id, selectedCount: sel?.selectedEans.length ?? 0};
     }),
   );
 
