@@ -2611,10 +2611,13 @@ summary.hero-admin__add-tile:hover { border-color: var(--red); color: var(--red)
 
 .construction-banner {
   position: fixed;
-  top: 50%;
+  /* Pegada justo debajo de la cabecera (ver --topchrome-offset en
+     HeaderOffset.tsx), no centrada en el viewport: a media altura tapaba
+     el precio/stock/boton de compra de las fichas de producto. */
+  top: calc(var(--topchrome-offset, 64px) + 14px);
   left: 0;
   right: 0;
-  transform: translateY(-50%) rotate(-3deg);
+  transform: rotate(-3deg);
   z-index: 9999;
   pointer-events: none;
   text-align: center;
