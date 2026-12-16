@@ -38,8 +38,8 @@ type PickerProduct = {
 // vendor/productType para poder pasárselos a la IA en el relleno
 // automático (ver "Rellenar huecos con IA" más abajo).
 const ADMIN_DESCRIPTION_PRODUCTS_QUERY = `#graphql
-  query AdminDescriptionProducts {
-    products(first: 250, sortKey: TITLE) {
+  query AdminDescriptionProducts($after: String) {
+    products(first: 250, after: $after, sortKey: TITLE) {
       nodes {
         id
         handle
@@ -49,23 +49,52 @@ const ADMIN_DESCRIPTION_PRODUCTS_QUERY = `#graphql
         featuredImage { url altText }
         descriptionHtml
       }
+      pageInfo { hasNextPage endCursor }
     }
   }
 ` as const;
 
 export async function loader({request, context}: Route.LoaderArgs) {
   const {user, headers} = await requireAdminUser(request, context.env);
-  const productsData = await context.storefront.query(ADMIN_DESCRIPTION_PRODUCTS_QUERY);
 
-  const products: PickerProduct[] = productsData.products.nodes.map((p) => ({
-    id: p.id,
-    handle: p.handle,
-    title: p.title,
-    image: p.featuredImage?.url ?? '',
-    descriptionHtml: p.descriptionHtml ?? '',
-    vendor: p.vendor ?? '',
-    productType: p.productType ?? '',
-  }));
+  // La tienda tiene más de 250 productos — sin paginar, todo lo que
+  // quedara fuera de la primera página no aparecía nunca en los lotes de
+  // IA (ni siquiera contaba como pendiente), por mucho que se le diera a
+  // los botones.
+  type ProductsPage = {
+    products: {
+      nodes: Array<{
+        id: string;
+        handle: string;
+        title: string;
+        vendor: string | null;
+        productType: string | null;
+        featuredImage: {url: string} | null;
+        descriptionHtml: string | null;
+      }>;
+      pageInfo: {hasNextPage: boolean; endCursor: string | null};
+    };
+  };
+
+  const products: PickerProduct[] = [];
+  let after: string | null = null;
+  do {
+    const productsData: ProductsPage = await context.storefront.query<ProductsPage>(ADMIN_DESCRIPTION_PRODUCTS_QUERY, {
+      variables: {after},
+    });
+    for (const p of productsData.products.nodes) {
+      products.push({
+        id: p.id,
+        handle: p.handle,
+        title: p.title,
+        image: p.featuredImage?.url ?? '',
+        descriptionHtml: p.descriptionHtml ?? '',
+        vendor: p.vendor ?? '',
+        productType: p.productType ?? '',
+      });
+    }
+    after = productsData.products.pageInfo.hasNextPage ? productsData.products.pageInfo.endCursor : null;
+  } while (after);
 
   return data({user, products}, {headers});
 }
