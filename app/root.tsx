@@ -7,6 +7,7 @@ import {
   useRouteError,
   isRouteErrorResponse,
   type ShouldRevalidateFunction,
+  Link,
   Links,
   Meta,
   Scripts,
@@ -320,25 +321,38 @@ export default function App() {
 
 export function ErrorBoundary() {
   const error = useRouteError();
-  let errorMessage = 'Unknown error';
-  let errorStatus = 500;
+  // El texto técnico del error (stack, mensaje de Shopify...) no se le
+  // enseña nunca al visitante — antes este boundary era el por defecto
+  // del skeleton de Hydrogen: fondo blanco sin marca, sin forma de volver
+  // a la tienda, y el `<pre>{errorMessage}</pre>` sí mostraba el error
+  // real (fuga de información para cualquiera, no solo para nosotros). Se
+  // registra por consola para verlo en los logs de Oxygen si hace falta.
+  console.error('[root] ErrorBoundary', error);
 
-  if (isRouteErrorResponse(error)) {
-    errorMessage = error?.data?.message ?? error.data;
-    errorStatus = error.status;
-  } else if (error instanceof Error) {
-    errorMessage = error.message;
-  }
+  const status = isRouteErrorResponse(error) ? error.status : 500;
+  const isNotFound = status === 404;
 
   return (
-    <div className="route-error">
-      <h1>Oops</h1>
-      <h2>{errorStatus}</h2>
-      {errorMessage && (
-        <fieldset>
-          <pre>{errorMessage}</pre>
-        </fieldset>
-      )}
+    <div className="error-page">
+      <div className="error-page__card">
+        <img className="error-page__logo" src="/assets/logo-icon.png" alt="Victor So Professional" width={56} height={46} />
+        <p className="error-page__code">Error {status}</p>
+        {isNotFound ? (
+          <>
+            <h1>No encontramos esta página</h1>
+            <p>El enlace puede estar roto o el producto ya no existe. Prueba a buscarlo o vuelve al inicio.</p>
+          </>
+        ) : (
+          <>
+            <h1>Algo ha ido mal</h1>
+            <p>Ha ocurrido un error inesperado. Ya nos hemos enterado — vuelve a intentarlo en un momento.</p>
+          </>
+        )}
+        <div className="error-page__actions">
+          <Link className="btn btn--primary" to="/">Volver al inicio</Link>
+          <Link className="btn btn--outline" to="/collections/all">Ver todos los productos</Link>
+        </div>
+      </div>
     </div>
   );
 }
