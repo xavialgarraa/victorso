@@ -118,6 +118,13 @@ function CartDiscounts({
   const {t} = useI18n();
   const codes: string[] =
     discountCodes?.filter((discount) => discount.applicable)?.map(({code}) => code) || [];
+  // Shopify sigue devolviendo en discountCodes el código que se acaba de
+  // probar aunque no sea válido (applicable: false) — antes se filtraba
+  // sin más, así que escribir un código caducado/mal tecleado no daba
+  // ningún aviso: el campo se quedaba igual y el total no cambiaba, sin
+  // forma de saber si había pasado algo.
+  const rejectedCodes: string[] =
+    discountCodes?.filter((discount) => !discount.applicable)?.map(({code}) => code) || [];
 
   return (
     <div className="cart-discount-section">
@@ -131,6 +138,11 @@ function CartDiscounts({
           </div>
         </UpdateDiscountForm>
       )}
+      {rejectedCodes.map((code) => (
+        <p key={code} style={{color: 'var(--red)', fontSize: '.85rem', margin: 0}}>
+          {t('invalidDiscountCode', code)}
+        </p>
+      ))}
       <UpdateDiscountForm discountCodes={codes}>
         <div className="price-inputs">
           <label htmlFor={discountCodeInputId} className="sr-only">
