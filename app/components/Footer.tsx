@@ -98,6 +98,18 @@ export function Footer({footer: footerPromise, header, publicStoreDomain}: Foote
             <Icon name="star" />
             {t('footerReview')}
           </a>
+          {/* destination sin origin: Google Maps pide el origen a quien
+              hace clic (su ubicación actual si la comparte) y traza la
+              ruta hasta la tienda — nunca un mapa estático de la tienda
+              sola. Funciona igual en el navegador y en la app de Maps. */}
+          <a
+            href="https://www.google.com/maps/dir/?api=1&destination=Avda.+Vila+de+Tossa+50-52,+17310+Lloret+de+Mar,+Girona"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="pin" />
+            {t('footerLocation')}
+          </a>
           <p className="footer__hours">{t('footerHours')}</p>
         </div>
       </div>

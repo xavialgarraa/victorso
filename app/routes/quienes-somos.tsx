@@ -105,9 +105,13 @@ export default function AboutPage() {
                   <span>{t('footerHours')}</span>
                 </div>
               </div>
+              {/* destination sin origin: Google Maps pide el origen a quien
+                  hace clic (su ubicación actual si la comparte) y traza la
+                  ruta hasta la tienda, en vez del enlace estático de antes
+                  que solo abría la ficha del lugar sin ninguna ruta. */}
               <a
                 className="btn btn--primary visit-info__cta"
-                href="https://maps.app.goo.gl/rCt2WshcWTawViw28"
+                href="https://www.google.com/maps/dir/?api=1&destination=Avda.+Vila+de+Tossa+50-52,+17310+Lloret+de+Mar,+Girona"
                 target="_blank"
                 rel="noopener noreferrer"
               >
