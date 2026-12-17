@@ -17,7 +17,7 @@ import type {
 import {useI18n} from '~/lib/i18n';
 
 export const meta: Route.MetaFunction = () => {
-  return [{title: `Hydrogen | Search`}];
+  return [{title: 'Buscar — Victor So Professional'}];
 };
 
 export async function loader({request, context}: Route.LoaderArgs) {

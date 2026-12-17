@@ -6,7 +6,7 @@ import {CartMain} from '~/components/CartMain';
 import {useI18n} from '~/lib/i18n';
 
 export const meta: Route.MetaFunction = () => {
-  return [{title: `Hydrogen | Cart`}];
+  return [{title: 'Carrito — Victor So Professional'}];
 };
 
 export const headers: HeadersFunction = ({actionHeaders}) => actionHeaders;
