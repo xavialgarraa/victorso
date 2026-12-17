@@ -189,8 +189,18 @@ function CartGiftCard({
   const giftCardCodeInput = useRef<HTMLInputElement>(null);
   const removeButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const previousCardIdsRef = useRef<string[]>([]);
-  const giftCardAddFetcher = useFetcher({key: 'gift-card-add'});
+  const giftCardAddFetcher = useFetcher<{
+    errors?: Array<{message: string}>;
+    warnings?: Array<{message: string}>;
+  }>({key: 'gift-card-add'});
   const [removedCardIndex, setRemovedCardIndex] = useState<number | null>(null);
+  // A diferencia de un código de descuento rechazado, una tarjeta regalo
+  // que no existe/ya está gastada ni siquiera aparece luego en
+  // appliedGiftCards (no hay "applicable: false" que mostrar) — el único
+  // sitio donde se sabe que falló es la respuesta de esta mutación en
+  // concreto, por eso hace falta leerla del fetcher en vez del cart.
+  const giftCardError = giftCardAddFetcher.data?.errors?.[0]?.message
+    || giftCardAddFetcher.data?.warnings?.[0]?.message;
 
   useEffect(() => {
     if (giftCardAddFetcher.data && giftCardCodeInput.current !== null) {
@@ -253,6 +263,9 @@ function CartGiftCard({
         </div>
       )}
 
+      {giftCardError && (
+        <p style={{color: 'var(--red)', fontSize: '.85rem', margin: 0}}>{giftCardError}</p>
+      )}
       <AddGiftCardForm fetcherKey="gift-card-add">
         <div className="price-inputs">
           <label htmlFor={giftCardInputId} className="sr-only">
