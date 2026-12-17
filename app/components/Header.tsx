@@ -63,6 +63,18 @@ export function Header({header, isLoggedIn, cart, categoryCovers}: HeaderProps) 
               <span className="topbar__whatsapp-mobile">WhatsApp</span>
               <span className="topbar__whatsapp-desktop">619 406 443</span>
             </a>
+            {/* destination sin origin: Google Maps pide el origen a quien
+                hace clic (su ubicación actual si la comparte) y traza la
+                ruta hasta la tienda — mismo enlace que en el pie y en
+                "Quiénes somos". */}
+            <a
+              href="https://www.google.com/maps/dir/?api=1&destination=Avda.+Vila+de+Tossa+50-52,+17310+Lloret+de+Mar,+Girona"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Icon name="pin" />
+              {t('topbarStore')}
+            </a>
             <LangSelect />
             <Link className="theme-toggle" to="/account" aria-label={t('loginCta')}>
               <Icon name="user" />
