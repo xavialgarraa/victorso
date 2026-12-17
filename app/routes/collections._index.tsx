@@ -110,6 +110,9 @@ export const meta: Route.MetaFunction = () => {
     {property: 'og:title', content: 'Todas las categorías — Victor So Professional'},
     {property: 'og:description', content: description},
     {property: 'og:url', content: 'https://www.victorso.es/collections'},
+    {name: 'twitter:card', content: 'summary'},
+    {name: 'twitter:title', content: 'Todas las categorías — Victor So Professional'},
+    {name: 'twitter:description', content: description},
   ];
 };
 

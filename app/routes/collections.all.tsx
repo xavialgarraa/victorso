@@ -25,6 +25,9 @@ export const meta: Route.MetaFunction = ({location}) => {
     {property: 'og:title', content: 'Todos los productos — Victor So Professional'},
     {property: 'og:description', content: description},
     {property: 'og:url', content: canonicalUrl},
+    {name: 'twitter:card', content: 'summary'},
+    {name: 'twitter:title', content: 'Todos los productos — Victor So Professional'},
+    {name: 'twitter:description', content: description},
   ];
 };
 

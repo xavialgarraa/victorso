@@ -13,6 +13,14 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** nodemailer ya sanea las cabeceras al construir el email, pero un campo
+ * de formulario público (nombre) acaba sin más tratamiento en el asunto —
+ * quitar saltos de línea aquí es defensa en profundidad barata contra
+ * inyección de cabeceras si el remitente cambiara algún día. */
+function sanitizeForSubject(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ');
+}
+
 const EMAIL_QUEUE_COLLECTION = 'pending_emails';
 // Avisos al equipo comercial (precios pendientes, reseñas por moderar,
 // solicitudes de presupuesto).
@@ -83,7 +91,7 @@ export async function sendServiceRequestEmail(
   {name, contact, type, message}: {name: string; contact: string; type: string; message: string},
 ): Promise<void> {
   await queueAdminAlert(env, {
-    subject: `Nueva solicitud de presupuesto (${REQUEST_TYPE_LABEL[type] || type}) — ${escapeHtml(name)}`,
+    subject: `Nueva solicitud de presupuesto (${REQUEST_TYPE_LABEL[type] || type}) — ${sanitizeForSubject(name)}`,
     html: `
       <p>Nueva solicitud desde la web:</p>
       <p><strong>Nombre:</strong> ${escapeHtml(name)}</p>
