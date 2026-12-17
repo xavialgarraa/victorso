@@ -2614,27 +2614,23 @@ summary.hero-admin__add-tile:hover { border-color: var(--red); color: var(--red)
 }
 
 .construction-banner {
-  /* Franja fina fijada justo debajo de la cabecera (ver --topchrome-offset
-     en HeaderOffset.tsx): sin rotar y sin ocupar media pantalla, para que
-     siga siempre visible (pedido de Victor) sin tapar precio/stock/boton
-     de compra de las fichas de producto al hacer scroll — lo que pasaba
-     antes con la cinta grande rotada a media altura/pegada a la cabecera. */
   position: fixed;
-  top: var(--topchrome-offset, 64px);
+  top: 50%;
   left: 0;
   right: 0;
+  transform: translateY(-50%) rotate(-3deg);
   z-index: 9999;
   pointer-events: none;
   text-align: center;
-  padding: 3px 0;
+  padding: 10px 0;
   background: #f5a623;
   color: #1a1a1a;
   font-family: var(--font-heading, inherit);
   font-weight: 700;
-  font-size: .68rem;
-  letter-spacing: .06em;
+  font-size: clamp(1rem, 4vw, 1.8rem);
+  letter-spacing: .04em;
   text-transform: uppercase;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, .2);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
   overflow: hidden;
 }
 .construction-banner__text { position: relative; z-index: 1; }
@@ -2642,9 +2638,9 @@ summary.hero-admin__add-tile:hover { border-color: var(--red); color: var(--red)
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1.1em;
+  font-size: 1.3em;
   line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .3));
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3));
   animation-name: construction-walk, construction-bob;
   animation-timing-function: linear, ease-in-out;
   animation-iteration-count: infinite, infinite;
