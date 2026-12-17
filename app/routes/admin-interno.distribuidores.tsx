@@ -81,8 +81,18 @@ export async function loader({request, context}: Route.LoaderArgs) {
         }
       }),
     ),
-    getDistributorProducts(context.env, supplierId),
-    getSelection(context.env, supplierId),
+    // Estas dos son las que de verdad importan (el catalogo del proveedor
+    // que se esta viendo y su seleccion guardada) y antes eran justo las
+    // dos que se habian quedado sin el mismo cuidado que las demas — un
+    // fallo puntual de Firestore aqui era el 500 real que vio Victor.
+    getDistributorProducts(context.env, supplierId).catch((error) => {
+      console.error(`[admin-interno/distribuidores] getDistributorProducts(${supplierId}) falló`, error);
+      return [];
+    }),
+    getSelection(context.env, supplierId).catch((error) => {
+      console.error(`[admin-interno/distribuidores] getSelection(${supplierId}) falló`, error);
+      return null;
+    }),
     getShopifyCatalogByBarcode(context.env).catch((error) => {
       console.error('[admin-interno/distribuidores] getShopifyCatalogByBarcode falló', error);
       return new Map<string, CatalogVariant>();
@@ -108,8 +118,15 @@ export async function loader({request, context}: Route.LoaderArgs) {
   // fuera un producto nuevo (ver pruneDeletedFromSelection). Si todavía
   // no se había creado nunca, sigue marcado y se sigue proponiendo crear
   // — eso es lo normal, no un borrado.
+  // Si falla (puede escribir en Firestore si hay algo que podar), se sigue
+  // con la selección guardada tal cual — más vale sin podar que un 500.
   const savedEans = selection
-    ? (await pruneDeletedFromSelection(context.env, supplierId, selection, connectedEans)).selectedEans
+    ? await pruneDeletedFromSelection(context.env, supplierId, selection, connectedEans)
+        .then((r) => r.selectedEans)
+        .catch((error) => {
+          console.error(`[admin-interno/distribuidores] pruneDeletedFromSelection(${supplierId}) falló`, error);
+          return new Set(selection.selectedEans);
+        })
     : new Set<string>();
   // Antes de guardar nada para este proveedor, un producto ya conectado
   // sale marcado por defecto (tiene sentido: ya está en la tienda). Pero
