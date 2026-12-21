@@ -11,6 +11,7 @@ No los pongo yo por ti — añádelos tú directamente ahí:
 - `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` — los mismos valores que ya tienes en el `.env` de la web (la misma cuenta de servicio, mismo permiso de Firestore).
 - `ZENTRALMEDIA_FTP_USER`, `ZENTRALMEDIA_FTP_PASSWORD`
 - `MIDWICH_FTP_USER`, `MIDWICH_FTP_PASSWORD`
+- `ALGAM_EMAIL`, `ALGAM_PASSWORD` — tu login normal de cliente en algamiberica.com (no es FTP: el script inicia sesión como lo haría un navegador contra su Keycloak y descarga el CSV de "Descargas → Productos" ya autenticado).
 
 Audio-Technica queda fuera de momento: su servidor rechaza cualquier conexión que no venga de una IP ya autorizada por ellos. Ahora que el runner tiene IP fija (92.5.180.203), solo falta pedirles a ellos que la den de alta.
 
@@ -22,6 +23,7 @@ npm install
 FIREBASE_PROJECT_ID=... FIREBASE_CLIENT_EMAIL=... FIREBASE_PRIVATE_KEY=... \
 ZENTRALMEDIA_FTP_USER=... ZENTRALMEDIA_FTP_PASSWORD=... \
 MIDWICH_FTP_USER=... MIDWICH_FTP_PASSWORD=... \
+ALGAM_EMAIL=... ALGAM_PASSWORD=... \
 node sync-ftp-feeds.mjs
 ```
 

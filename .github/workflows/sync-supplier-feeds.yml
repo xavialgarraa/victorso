@@ -39,3 +39,5 @@ jobs:
           MIDWICH_FTP_HOST: prosumer.midwich.es
           MIDWICH_FTP_USER: ${{ secrets.MIDWICH_FTP_USER }}
           MIDWICH_FTP_PASSWORD: ${{ secrets.MIDWICH_FTP_PASSWORD }}
+          ALGAM_EMAIL: ${{ secrets.ALGAM_EMAIL }}
+          ALGAM_PASSWORD: ${{ secrets.ALGAM_PASSWORD }}

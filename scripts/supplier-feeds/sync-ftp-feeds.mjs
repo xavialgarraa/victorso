@@ -10,6 +10,7 @@
  *   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY
  *   ZENTRALMEDIA_FTP_HOST/USER/PASSWORD
  *   MIDWICH_FTP_HOST/USER/PASSWORD
+ *   ALGAM_EMAIL/PASSWORD (login normal de usuario, no FTP — ver fetchAlgamiberica)
  */
 import {Client} from 'basic-ftp';
 import {webcrypto} from 'crypto';
@@ -227,6 +228,52 @@ function parseCsv(text, delimiter) {
   return {header, rows};
 }
 
+// Igual que parseCsv, pero sin partir primero por líneas: el feed de Algam
+// mete descripciones con saltos de línea reales dentro de campos entre
+// comillas, y partir por línea antes de mirar las comillas corta esos
+// campos a la mitad y desalinea todas las filas siguientes.
+function parseCsvMultiline(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === delimiter) {
+      row.push(field);
+      field = '';
+    } else if (char === '\r') {
+      // se ignora, \n cierra la fila
+    } else if (char === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += char;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  const [header, ...dataRows] = rows;
+  return {header: header ?? [], rows: dataRows.filter((r) => r.length > 1)};
+}
+
 function parseEsNumber(raw) {
   const cleaned = String(raw ?? '').trim().replace(/\./g, '').replace(',', '.');
   const value = Number(cleaned);
@@ -335,6 +382,172 @@ async function fetchMidwich() {
   } finally {
     client.close();
   }
+}
+
+// --- Algam Ibérica: no es FTP, es un CSV autenticado tras un login normal
+// de usuario (email + contraseña) contra su IAM, que es un Keycloak
+// estándar (iam.algamiberica.com). Como no hay API de token directo
+// documentada, se simula el mismo viaje que hace el navegador: pedir la
+// página de login, rellenar el formulario y seguir las redirecciones hasta
+// que la web (www.algamiberica.com) deja su propia cookie de sesión. ---
+
+const ALGAM_BASE_URL = 'https://www.algamiberica.com';
+const ALGAM_AUTH_URL = 'https://iam.algamiberica.com/realms/AlgamIberica/protocol/openid-connect/auth';
+
+function decodeHtmlAttr(value) {
+  return value.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+}
+
+// Cookies por dominio (Keycloak y la web no comparten las suyas) — fetch de
+// Node no las gestiona solo entre llamadas, hay que ir guardándolas a mano.
+class CookieJar {
+  constructor() {
+    this.byHost = new Map();
+  }
+  capture(response, url) {
+    const host = new URL(url).hostname;
+    const setCookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+    if (setCookies.length === 0) return;
+    if (!this.byHost.has(host)) this.byHost.set(host, new Map());
+    const map = this.byHost.get(host);
+    for (const raw of setCookies) {
+      const pair = raw.split(';')[0];
+      const eq = pair.indexOf('=');
+      if (eq === -1) continue;
+      map.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+    }
+  }
+  header(url) {
+    const host = new URL(url).hostname;
+    const map = this.byHost.get(host);
+    if (!map || map.size === 0) return undefined;
+    return Array.from(map.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+}
+
+async function jarFetch(jar, url, init = {}) {
+  const headers = new Headers(init.headers || {});
+  const cookie = jar.header(url);
+  if (cookie) headers.set('cookie', cookie);
+  const response = await fetch(url, {...init, headers, redirect: 'manual'});
+  jar.capture(response, url);
+  return response;
+}
+
+// Sigue a mano las redirecciones 3xx (en vez de dejar que fetch lo haga
+// solo) para poder capturar las cookies de CADA salto — el login pasa por
+// dos dominios (iam.algamiberica.com para Keycloak, www.algamiberica.com
+// para la sesión de la web) y cada uno deja las suyas, que hacen falta
+// para el siguiente paso.
+async function followRedirects(jar, startUrl, init, maxHops = 8) {
+  let url = startUrl;
+  let response = await jarFetch(jar, url, init);
+  let hops = 0;
+  while ([301, 302, 303, 307, 308].includes(response.status) && hops < maxHops) {
+    const location = response.headers.get('location');
+    if (!location) break;
+    url = new URL(location, url).toString();
+    response = await jarFetch(jar, url);
+    hops++;
+  }
+  return {response, url};
+}
+
+function parseAlgamNumber(raw) {
+  // A diferencia de Zentralmedia/Midwich, este feed usa el punto como
+  // separador decimal (86.73, no 86,73) — parseEsNumber le quitaría el
+  // punto como si fuera de millar y lo destrozaría.
+  const value = Number(String(raw ?? '').trim().replace(',', '.'));
+  return Number.isFinite(value) ? value : 0;
+}
+
+async function fetchAlgamiberica() {
+  const email = (process.env.ALGAM_EMAIL || '').trim();
+  const password = process.env.ALGAM_PASSWORD || '';
+  if (!email || !password) throw new Error('Faltan ALGAM_EMAIL / ALGAM_PASSWORD.');
+
+  const jar = new CookieJar();
+  const authUrl = `${ALGAM_AUTH_URL}?${new URLSearchParams({
+    client_id: 'login',
+    redirect_uri: `${ALGAM_BASE_URL}/callback`,
+    response_type: 'code',
+    scope: 'openid',
+  })}`;
+
+  const {response: loginPage, url: loginPageUrl} = await followRedirects(jar, authUrl);
+  if (loginPage.status !== 200) {
+    throw new Error(`No se pudo abrir el login de Algam (status ${loginPage.status} en ${loginPageUrl}).`);
+  }
+  const loginHtml = await loginPage.text();
+  const formMatch =
+    loginHtml.match(/<form[^>]+id="kc-form-login"[^>]*action="([^"]+)"/i) ||
+    loginHtml.match(/<form[^>]+action="([^"]+)"[^>]*id="kc-form-login"/i);
+  if (!formMatch) {
+    throw new Error('No se encontró el formulario de login de Algam (puede que hayan cambiado la página).');
+  }
+  const actionUrl = decodeHtmlAttr(formMatch[1]);
+
+  const {response: afterLogin, url: afterLoginUrl} = await followRedirects(jar, actionUrl, {
+    method: 'POST',
+    headers: {'content-type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({username: email, password, credentialId: ''}),
+  });
+
+  // Si tras enviar el formulario seguimos en iam.algamiberica.com (no nos
+  // ha devuelto a la web), el login no se ha completado — credenciales
+  // incorrectas o Keycloak pidiendo algo más (verificación extra, cambio
+  // de contraseña obligatorio...).
+  if (!afterLoginUrl.startsWith(ALGAM_BASE_URL)) {
+    throw new Error(`El login de Algam no terminó en la web (se quedó en ${afterLoginUrl}) — revisa ALGAM_EMAIL/ALGAM_PASSWORD o si pide algo más que email+contraseña.`);
+  }
+  if (afterLogin.status !== 200) {
+    throw new Error(`La sesión de Algam no se estableció bien (status ${afterLogin.status} en ${afterLoginUrl}).`);
+  }
+
+  const csvResponse = await jarFetch(jar, `${ALGAM_BASE_URL}/es/usuari/descarregues/marques`);
+  if (csvResponse.status !== 200) {
+    throw new Error(`No se pudo descargar el CSV de Algam (status ${csvResponse.status}) — ¿sigue siendo válida la sesión?`);
+  }
+  const buffer = Buffer.from(await csvResponse.arrayBuffer());
+  // Igual que Zentralmedia/Midwich: el feed viene en Windows-1252/Latin-1,
+  // no UTF-8 (si no, los acentos salen rotos).
+  const text = buffer.toString('latin1');
+  const {header, rows} = parseCsvMultiline(text, ';');
+
+  const col = (name) => header.indexOf(name);
+  const idxEan = col('Código EAN');
+  const idxId = col('ID');
+  const idxNombre = col('Nombre');
+  const idxDescripcion = col('Descripción');
+  const idxMarca = col('Marca');
+  const idxFamilia = col('Familia');
+  const idxStockFlag = col('Stock');
+  const idxCantidad = col('Cantidad');
+  const idxPVPii = col('PVPii');
+  const idxImg1 = col('img_1');
+  if (idxEan === -1) {
+    throw new Error('El CSV de Algam no tiene la columna "Código EAN" esperada — puede que hayan cambiado el formato.');
+  }
+
+  const products = [];
+  for (const r of rows) {
+    const ean = normalizeEan(r[idxEan]);
+    if (!ean) continue; // sin EAN no hay forma de cruzarlo con Shopify
+    const hasStock = (r[idxStockFlag] || '').trim().toLowerCase().startsWith('s');
+    products.push({
+      supplierId: 'algamiberica',
+      ean,
+      sku: (r[idxId] || '').trim(),
+      title: (r[idxNombre] || '').trim(),
+      brand: (r[idxMarca] || '').trim(),
+      category: (r[idxFamilia] || '').trim(),
+      description: (r[idxDescripcion] || '').trim().slice(0, 2000),
+      imageUrl: toHttps((r[idxImg1] || '').trim()),
+      price: parseAlgamNumber(r[idxPVPii]),
+      stock: hasStock ? Math.max(0, Math.round(parseAlgamNumber(r[idxCantidad]))) : 0,
+    });
+  }
+  return products;
 }
 
 // Tope por lista — con esto hay de sobra para un día normal (altas/bajas/
@@ -494,6 +707,7 @@ async function main() {
   const results = await Promise.allSettled([
     syncSupplier(token, projectId, 'zentralmedia', fetchZentralmedia),
     syncSupplier(token, projectId, 'midwich', fetchMidwich),
+    syncSupplier(token, projectId, 'algamiberica', fetchAlgamiberica),
   ]);
 
   let failed = false;

@@ -35,11 +35,14 @@ export const meta: Route.MetaFunction = () => {
 };
 
 // "ftp": el catálogo lo deja un script externo en Firestore (GitHub Action,
-// cada noche) porque Oxygen no puede hablar FTP — ver distributorFeed.server.ts.
-// "live": Walkasse ya habla HTTP, así que Oxygen lee su feed directo, sin caché.
+// cada noche) porque Oxygen no puede hablar FTP, ni iniciar sesión como un
+// navegador (Algam) — ver distributorFeed.server.ts / sync-ftp-feeds.mjs.
+// "live": Walkasse ya habla HTTP sin login, así que Oxygen lee su feed
+// directo, sin caché.
 const SUPPLIERS = [
   {id: 'zentralmedia', name: 'Zentralmedia', mode: 'ftp' as const},
   {id: 'midwich', name: 'Midwich', mode: 'ftp' as const},
+  {id: 'algamiberica', name: 'Algam Ibérica', mode: 'ftp' as const},
   {id: 'walkasse', name: 'Walkasse', mode: 'live' as const},
 ];
 
