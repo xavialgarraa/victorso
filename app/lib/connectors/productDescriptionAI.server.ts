@@ -123,12 +123,23 @@ ${schemaNote}`;
 export async function getAIProductDescription(
   env: Env,
   cacheKey: string,
-  {title, vendor, category, originalText}: {title: string; vendor: string; category: string; originalText: string | null},
+  {
+    title,
+    vendor,
+    category,
+    originalText,
+    force,
+  }: {title: string; vendor: string; category: string; originalText: string | null; force?: boolean},
 ): Promise<{html: string; basedOnOriginal: boolean}> {
   const cleanOriginal = originalText ? stripHtml(originalText) : null;
   const hasOriginal = Boolean(cleanOriginal);
 
-  const cached = await getDoc<DescriptionDoc>(env, COLLECTION, cacheKey);
+  // "force" se usa desde "Completar con características y specs" (ver
+  // admin-interno/descripcion.tsx): ahí el objetivo es precisamente
+  // regenerar un producto cuyo caché ya existe pero se quedó solo con la
+  // intro (de cuando la IA todavía no sacaba características/specs) — sin
+  // esto, servir ese caché tal cual hacía que el lote no cambiara nada.
+  const cached = force ? null : await getDoc<DescriptionDoc>(env, COLLECTION, cacheKey);
   if (isStructuredDoc(cached)) return {html: wrapAsTemplate(cached), basedOnOriginal: cached.basedOnOriginal};
 
   if (!env.ANTHROPIC_API_KEY) {

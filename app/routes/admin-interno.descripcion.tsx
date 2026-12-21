@@ -152,6 +152,7 @@ export async function action({request, context}: Route.ActionArgs) {
     // looksLikeUnstructuredDescription. getAIProductDescription ya limpia
     // el HTML por su cuenta antes de mandarlo a la IA.
     const originals = formData.getAll('productOriginalDescription').map(String);
+    const batchKind = String(formData.get('batchKind') || '');
     const batchId = String(formData.get('batchId') || '');
     const PROGRESS_COLLECTION = 'description_ai_batch_progress';
     const errors: string[] = [];
@@ -169,6 +170,7 @@ export async function action({request, context}: Route.ActionArgs) {
           vendor: vendors[i] || '',
           category: categories[i] || '',
           originalText: originals[i] || null,
+          force: batchKind === 'enrich',
         });
         if (!html) {
           errors.push(`${titles[i]}: la IA no está disponible (falta ANTHROPIC_API_KEY) o no devolvió texto.`);
