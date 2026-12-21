@@ -2,7 +2,6 @@ import {Fragment, Suspense, useState} from 'react';
 import {Await, Form, data, useActionData, useFetcher, useLoaderData, useNavigation, useSearchParams} from 'react-router';
 import type {Route} from './+types/admin-interno.distribuidores';
 import {requireAdminUser} from '~/lib/adminSession.server';
-import type {VerifiedFirebaseUser} from '~/lib/firebaseAuth.server';
 import {AdminShell} from '~/components/admin/AdminShell';
 import {
   getDistributorFeedMeta,
@@ -51,27 +50,6 @@ const PAGE_SIZE = 60;
 
 export async function loader({request, context}: Route.LoaderArgs) {
   const {user, headers} = await requireAdminUser(request, context.env);
-  try {
-    return await loadPageData({request, context, user, headers});
-  } catch (error) {
-    // DEBUG TEMPORAL -- diagnosticando el 500 de la pestaña Algam, quitar
-    // en cuanto se identifique la causa real.
-    console.error('[admin-interno/distribuidores] loader falló', error);
-    return data({
-      debugError: {
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      },
-    });
-  }
-}
-
-async function loadPageData({
-  request,
-  context,
-  user,
-  headers,
-}: Pick<Route.LoaderArgs, 'request' | 'context'> & {user: VerifiedFirebaseUser; headers?: HeadersInit}) {
   const url = new URL(request.url);
   const supplierId = url.searchParams.get('supplier') || SUPPLIERS[0].id;
   const q = (url.searchParams.get('q') || '').trim().toLowerCase();
@@ -748,17 +726,6 @@ function ProductCard({
 }
 
 export default function AdminDistribuidores() {
-  const loaderData = useLoaderData<typeof loader>();
-  if ('debugError' in loaderData) {
-    // DEBUG TEMPORAL -- quitar junto con el try/catch del loader.
-    return (
-      <pre style={{whiteSpace: 'pre-wrap', padding: 24, fontSize: 13}}>
-        {loaderData.debugError.message}
-        {'\n\n'}
-        {loaderData.debugError.stack}
-      </pre>
-    );
-  }
   const {
     user,
     ftpMetas,
@@ -776,7 +743,7 @@ export default function AdminDistribuidores() {
     connectedEans,
     connectedProductIds,
     stelOrderHistory,
-  } = loaderData;
+  } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const navigation = useNavigation();
   const actionData = useActionData<typeof action>();
