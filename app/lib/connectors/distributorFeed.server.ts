@@ -100,28 +100,15 @@ export async function listDistributorSyncHistory(
 
 type DistributorFeedChunk = {supplierId: string; chunkIndex: number; items: DistributorProduct[]};
 
-/** Lee solo los chunks de ESTE proveedor, pidiéndolos uno a uno por su id
- * (que ya sabemos construir: "{supplierId}__{i}") en vez de listar y
- * filtrar la colección entera — antes, pedir el catálogo de cualquier
- * proveedor traía también los chunks de TODOS los demás (con Algam
- * sumado, ~100 documentos de sobra en cada carga de la página), lo que
- * engordaba cada petición sin necesidad y podía acercarse al límite de
- * tiempo/CPU de Oxygen en un arranque en frío. Si no hay meta (primer
- * proveedor nunca sincronizado, o falló el PATCH del meta a medio
- * escribir), se recurre a listar la colección como antes — más lento,
- * pero sigue funcionando en vez de devolver vacío.
- */
 export async function listDistributorProducts(env: Env, supplierId: string): Promise<DistributorProduct[]> {
-  const meta = await getDoc<DistributorFeedMeta>(env, META_COLLECTION, supplierId);
-  if (meta && Number.isFinite(meta.chunkCount)) {
-    const chunks = await Promise.all(
-      Array.from({length: meta.chunkCount}, (_, i) =>
-        getDoc<DistributorFeedChunk>(env, CHUNK_COLLECTION, `${supplierId}__${i}`),
-      ),
-    );
-    return chunks.filter((c): c is DistributorFeedChunk => c !== null).flatMap((c) => c.items ?? []);
-  }
-
+  // Pedir cada chunk suelto (un getDoc por índice) en vez de listar la
+  // colección entera se probó y se revirtió: con ~50 chunks solo de Algam,
+  // eso son 50 peticiones a Firestore EN PARALELO en la misma petición —
+  // probablemente chocando con el límite de subpeticiones simultáneas de
+  // Oxygen/Cloudflare Workers, lo que daba el 500 intermitente que seguía
+  // viendo Víctor. Un único listDocs (paginado de 300 en 300, una sola
+  // subpetición mientras quepa en una página) es más barato en número de
+  // peticiones aunque traiga de más los chunks de otros proveedores.
   const chunks = await listDocs<DistributorFeedChunk>(env, CHUNK_COLLECTION);
   return chunks
     .filter((c) => c.data.supplierId === supplierId)
