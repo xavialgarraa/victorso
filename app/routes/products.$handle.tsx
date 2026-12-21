@@ -15,7 +15,8 @@ import {ProductForm} from '~/components/ProductForm';
 import {ProductCard} from '~/components/ProductCard';
 import {WishlistButton} from '~/components/WishlistButton';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
-import {PRODUCT_CARD_FRAGMENT} from '~/lib/fragments';
+import {PRODUCT_CARD_FRAGMENT, MENU_FRAGMENT} from '~/lib/fragments';
+import {findCategoriesMenuItem, leafContext, groupByHandle} from '~/lib/categoryMenu';
 import {Icon} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {getReviews} from '~/lib/productReviews.server';
@@ -54,8 +55,8 @@ export const meta: Route.MetaFunction = ({data}) => {
 };
 
 export async function loader(args: Route.LoaderArgs) {
-  const deferredData = loadDeferredData(args);
   const criticalData = await loadCriticalData(args);
+  const deferredData = loadDeferredData(args, criticalData.product.id);
   // Antes esto iba deferred (sin esperar) — pero para poder meter la nota
   // media en los datos estructurados Product/AggregateRating hace falta
   // tenerla ya en el HTML que ve Google, no solo tras hidratar en el
@@ -72,10 +73,11 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     throw new Error('Expected product handle to be defined');
   }
 
-  const [{product}] = await Promise.all([
+  const [{product}, {menu}] = await Promise.all([
     storefront.query(PRODUCT_QUERY, {
       variables: {handle, selectedOptions: getSelectedProductOptions(request)},
     }),
+    storefront.query(CATEGORIES_MENU_QUERY),
   ]);
 
   if (!product?.id) {
@@ -84,21 +86,52 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
 
   redirectIfHandleIsLocalized(request, {handle, data: product});
 
-  return {product};
+  // A qué categoría/subcategoría pertenece (para el breadcrumb) — un
+  // producto puede estar en varias colecciones (por ejemplo también en
+  // "frontpage" o en "novedades-destacadas-home", que no son categorías
+  // reales del menú), así que se prueban en orden hasta dar con una que
+  // sí lo sea. Prioridad a una coincidencia de subcategoría (más
+  // específica) sobre una de categoría principal "bare".
+  const categoriesItem = findCategoriesMenuItem(menu);
+  let category: {group: {title: string; handle: string}; sub?: {title: string; handle: string}} | null = null;
+  for (const {handle: collectionHandle} of product.collections.nodes) {
+    const leaf = leafContext(categoriesItem, collectionHandle);
+    if (leaf) {
+      category = {group: leaf.group, sub: leaf.sub};
+      break;
+    }
+  }
+  if (!category) {
+    for (const {handle: collectionHandle} of product.collections.nodes) {
+      const group = groupByHandle(categoriesItem, collectionHandle);
+      if (group) {
+        category = {group};
+        break;
+      }
+    }
+  }
+
+  return {product, category};
 }
 
-function loadDeferredData({context}: Route.LoaderArgs) {
+function loadDeferredData({context}: Route.LoaderArgs, productId: string) {
   const {storefront} = context;
-  // Nota: idealmente séria "mismo vendor/categoria", pero eso obligaria a
-  // esperar a loadCriticalData (perder el fetch en paralelo). Se muestra
-  // una seleccion generica de mas vendidos en su lugar.
-  const related = storefront.query(RELATED_PRODUCTS_QUERY).catch(() => null);
+  // Recomendaciones reales de Shopify para ESTE producto (mismo tipo/
+  // vendor/comprado-junto-con), no una lista genérica de más vendidos de
+  // toda la tienda — antes "También te puede interesar" podía enseñar
+  // cualquier cosa sin relación con lo que se estaba mirando. Esto
+  // obliga a esperar a loadCriticalData (hace falta el id del producto),
+  // pero sigue yendo deferred/Suspense, así que no bloquea el pintado
+  // inicial de la página.
+  const related = storefront
+    .query(RELATED_PRODUCTS_QUERY, {variables: {productId}})
+    .catch(() => null);
 
   return {related};
 }
 
 export default function Product() {
-  const {product, related, reviews} = useLoaderData<typeof loader>();
+  const {product, related, reviews, category} = useLoaderData<typeof loader>();
   const [activeTab, setActiveTab] = useState<'description' | 'reviews'>('description');
 
   const selectedVariant = useOptimisticVariant(
@@ -179,12 +212,29 @@ export default function Product() {
       : {}),
   };
 
+  // Categoría/subcategoría a la que pertenece este producto (ver
+  // leafContext/groupByHandle en loadCriticalData) — null si no está en
+  // ninguna categoría real del menú, y entonces el breadcrumb se queda
+  // como antes (Inicio / Producto).
+  const categoryCrumbs = category
+    ? [
+        {name: category.group.title, href: `/collections/${category.group.handle}`},
+        ...(category.sub ? [{name: category.sub.title, href: `/collections/${category.sub.handle}`}] : []),
+      ]
+    : [];
+
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
       {'@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://www.victorso.es/'},
-      {'@type': 'ListItem', position: 2, name: title, item: canonicalUrl},
+      ...categoryCrumbs.map((c, i) => ({
+        '@type': 'ListItem',
+        position: i + 2,
+        name: c.name,
+        item: `https://www.victorso.es${c.href}`,
+      })),
+      {'@type': 'ListItem', position: categoryCrumbs.length + 2, name: title, item: canonicalUrl},
     ],
   };
 
@@ -193,7 +243,13 @@ export default function Product() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html: jsonLdHtml(productJsonLd)}} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html: jsonLdHtml(breadcrumbJsonLd)}} />
       <div className="breadcrumb container">
-        <Link to="/">{t('breadcrumbHome')}</Link> / {title}
+        <Link to="/">{t('breadcrumbHome')}</Link>{' '}
+        {categoryCrumbs.map((c) => (
+          <span key={c.href}>
+            / <Link to={c.href}>{c.name}</Link>{' '}
+          </span>
+        ))}
+        / {title}
       </div>
       <div className="pdp">
         <ProductGallery images={images} selectedVariantImage={selectedVariant?.image} />
@@ -276,7 +332,7 @@ export default function Product() {
         <Suspense fallback={null}>
           <Await resolve={related}>
             {(data) => {
-              const items = data?.products.nodes.filter((p) => p.id !== product.id).slice(0, 4) ?? [];
+              const items = (data?.productRecommendations ?? []).filter((p) => p.id !== product.id).slice(0, 4);
               if (!items.length) return null;
               return (
                 <div className="related">
@@ -362,6 +418,16 @@ const PRODUCT_FRAGMENT = `#graphql
     description
     encodedVariantExistence
     encodedVariantAvailability
+    # Para el breadcrumb: a qué categoría/subcategoría del menú
+    # "Categorías" pertenece este producto (ver leafContext/groupByHandle
+    # en ~/lib/categoryMenu) — un producto puede estar en varias
+    # colecciones, se prueban en orden hasta encontrar una que sí sea
+    # una categoría real del menú.
+    collections(first: 10) {
+      nodes {
+        handle
+      }
+    }
     images(first: 8) {
       nodes {
         id
@@ -402,6 +468,20 @@ const PRODUCT_FRAGMENT = `#graphql
   ${PRODUCT_VARIANT_FRAGMENT}
 ` as const;
 
+// El árbol "Categorías" del menú de Shopify — ver ~/lib/categoryMenu y
+// CATEGORIAS.md. Misma query que usa el header/las colecciones (MENU_FRAGMENT
+// en ~/lib/fragments), pedida aparte aquí porque esta ruta no comparte el
+// loader de la raíz.
+const CATEGORIES_MENU_QUERY = `#graphql
+  ${MENU_FRAGMENT}
+  query CategoriesMenuProduct($country: CountryCode, $language: LanguageCode)
+    @inContext(country: $country, language: $language) {
+    menu(handle: "main-menu") {
+      ...Menu
+    }
+  }
+` as const;
+
 const PRODUCT_QUERY = `#graphql
   query Product(
     $country: CountryCode
@@ -418,12 +498,10 @@ const PRODUCT_QUERY = `#graphql
 
 const RELATED_PRODUCTS_QUERY = `#graphql
   ${PRODUCT_CARD_FRAGMENT}
-  query RelatedProducts($country: CountryCode, $language: LanguageCode)
+  query RelatedProducts($productId: ID!, $country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    products(first: 5, sortKey: BEST_SELLING) {
-      nodes {
-        ...ProductCard
-      }
+    productRecommendations(productId: $productId) {
+      ...ProductCard
     }
   }
 ` as const;
