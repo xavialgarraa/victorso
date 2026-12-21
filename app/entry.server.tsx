@@ -72,6 +72,7 @@ export default async function handleRequest(
       'https://www.walkasse.com',
       'https://www.zentralmedia.com',
       'https://www.earpro.es',
+      'https://static.musicdistribucion.com',
     ],
   });
 
