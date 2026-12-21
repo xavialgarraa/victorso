@@ -52,6 +52,13 @@ export async function loader({request, context}: Route.LoaderArgs) {
   const q = (url.searchParams.get('q') || '').trim().toLowerCase();
   const onlySelected = url.searchParams.get('onlySelected') === '1';
   const page = Math.max(1, Number(url.searchParams.get('page') || '1') || 1);
+  // StelOrder es su propia pestaña (solo historial, sin cuadrícula de
+  // productos ni selección — no es un distribuidor de los de esta
+  // página, ver más abajo) — en esta pestaña nos ahorramos pedir el
+  // catálogo del "proveedor" (no existe) y, yendo en el otro sentido, en
+  // las demás pestañas nos ahorramos pedir el historial de StelOrder, que
+  // antes se pedía siempre aunque no se estuviera viendo.
+  const isStelOrderTab = supplierId === 'stelorder';
 
   const ftpSuppliers = SUPPLIERS.filter((s) => s.mode === 'ftp');
 
@@ -85,14 +92,18 @@ export async function loader({request, context}: Route.LoaderArgs) {
     // que se esta viendo y su seleccion guardada) y antes eran justo las
     // dos que se habian quedado sin el mismo cuidado que las demas — un
     // fallo puntual de Firestore aqui era el 500 real que vio Victor.
-    getDistributorProducts(context.env, supplierId).catch((error) => {
-      console.error(`[admin-interno/distribuidores] getDistributorProducts(${supplierId}) falló`, error);
-      return [];
-    }),
-    getSelection(context.env, supplierId).catch((error) => {
-      console.error(`[admin-interno/distribuidores] getSelection(${supplierId}) falló`, error);
-      return null;
-    }),
+    isStelOrderTab
+      ? Promise.resolve([])
+      : getDistributorProducts(context.env, supplierId).catch((error) => {
+          console.error(`[admin-interno/distribuidores] getDistributorProducts(${supplierId}) falló`, error);
+          return [];
+        }),
+    isStelOrderTab
+      ? Promise.resolve(null)
+      : getSelection(context.env, supplierId).catch((error) => {
+          console.error(`[admin-interno/distribuidores] getSelection(${supplierId}) falló`, error);
+          return null;
+        }),
     getShopifyCatalogByBarcode(context.env).catch((error) => {
       console.error('[admin-interno/distribuidores] getShopifyCatalogByBarcode falló', error);
       return new Map<string, CatalogVariant>();
@@ -100,11 +111,16 @@ export async function loader({request, context}: Route.LoaderArgs) {
     // StelOrder no es un distribuidor de los de esta página (no hay EANs
     // que marcar a mano, va solo por el cron) — pero Víctor pidió ver su
     // historial desde aquí también, igual que ya se veía en
-    // /admin-interno/historial, con el mismo desplegable de detalle.
-    listRecentSyncRunsForSupplier(context.env, ['stelorder', 'stelorder-sku'], 14).catch((error) => {
-      console.error('[admin-interno/distribuidores] listRecentSyncRunsForSupplier falló', error);
-      return [];
-    }),
+    // /admin-interno/historial, con el mismo desplegable de detalle. Ahora
+    // que es su propia pestaña, solo hace falta pedirlo cuando se está
+    // viendo — antes se pedía siempre, aunque se estuviera mirando
+    // Zentralmedia o Midwich.
+    isStelOrderTab
+      ? listRecentSyncRunsForSupplier(context.env, ['stelorder', 'stelorder-sku'], 14).catch((error) => {
+          console.error('[admin-interno/distribuidores] listRecentSyncRunsForSupplier falló', error);
+          return [];
+        })
+      : Promise.resolve([]),
   ]);
 
   // Productos cuyo EAN ya existe en Shopify — para Walkasse esto es "ya se
@@ -805,25 +821,37 @@ export default function AdminDistribuidores() {
           </span>
           <span className="dist-tab__meta">Pendiente — esperando que autoricen nuestra IP fija</span>
         </div>
+        <a
+          href="?supplier=stelorder"
+          className={`dist-tab${supplierId === 'stelorder' ? ' dist-tab--active' : ''}`}
+        >
+          <span className="dist-tab__name">
+            <span className="dist-tab__dot dist-tab__dot--ok" aria-hidden="true" />
+            StelOrder
+          </span>
+          <span className="dist-tab__meta">Solo historial — va por el cron</span>
+        </a>
       </div>
 
-      {(() => {
-        const activeInfo = ftpMetas.find((m) => m.id === supplierId);
-        if (!activeInfo) return null;
-        return (
-          <div className="admin-card" style={{marginBottom: 18}}>
-            <strong>Historial de sincronización — {SUPPLIERS.find((s) => s.id === supplierId)?.name}</strong>
-            <DistributorHistoryTable history={activeInfo.history} />
-          </div>
-        );
-      })()}
+      {supplierId === 'stelorder' ? (
+        <div className="admin-card" style={{marginBottom: 18}}>
+          <strong>Historial de sincronización — StelOrder</strong>
+          <SyncRunHistoryTable runs={stelOrderHistory} emptyMessage="Todavía no hay ninguna sincronización de StelOrder registrada." />
+        </div>
+      ) : (
+        <>
+          {(() => {
+            const activeInfo = ftpMetas.find((m) => m.id === supplierId);
+            if (!activeInfo) return null;
+            return (
+              <div className="admin-card" style={{marginBottom: 18}}>
+                <strong>Historial de sincronización — {SUPPLIERS.find((s) => s.id === supplierId)?.name}</strong>
+                <DistributorHistoryTable history={activeInfo.history} />
+              </div>
+            );
+          })()}
 
-      <div className="admin-card" style={{marginBottom: 18}}>
-        <strong>Historial de sincronización — StelOrder</strong>
-        <SyncRunHistoryTable runs={stelOrderHistory} emptyMessage="Todavía no hay ninguna sincronización de StelOrder registrada." />
-      </div>
-
-      <Form method="get" className="dist-toolbar">
+          <Form method="get" className="dist-toolbar">
         <input type="hidden" name="supplier" value={supplierId} />
         <input type="text" name="q" defaultValue={q} placeholder="Buscar por nombre, marca, EAN..." />
         <label className="dist-toolbar__check">
@@ -1085,7 +1113,9 @@ export default function AdminDistribuidores() {
             )}
           </div>
         )}
-      </div>
+          </div>
+        </>
+      )}
     </AdminShell>
   );
 }

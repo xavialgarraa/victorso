@@ -40,7 +40,7 @@ type ProductsPage = {
 // Storefront API (ver nota igual en restockSubscribers.server.ts).
 const CATALOG_QUERY = `
   query CatalogBarcodes($cursor: String) {
-    products(first: 100, after: $cursor) {
+    products(first: 250, after: $cursor) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id
@@ -73,7 +73,7 @@ const CATALOG_QUERY = `
 // veces seguidas no repita el recorrido completo cada vez.
 const CATALOG_CACHE_COLLECTION = 'shopify_catalog_cache';
 const CATALOG_CACHE_DOC = 'by_barcode';
-const CATALOG_CACHE_TTL_MS = 2 * 60 * 1000;
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type CatalogCacheDoc = {variants: CatalogVariant[]; cachedAt: string};
 
