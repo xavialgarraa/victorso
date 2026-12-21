@@ -485,16 +485,23 @@ async function fetchAlgamiberica() {
   // basta con coger el primero que tenga un atributo "action".
   const formMatch =
     loginHtml.match(/<form\b[^>]*\baction="([^"]*)"[^>]*>/i) ||
-    loginHtml.match(/<form\b[^>]*\baction='([^']*)'[^>]*>/i);
+    loginHtml.match(/<form\b[^>]*\baction='([^']*)'[^>]*>/i) ||
+    loginHtml.match(/"loginAction"\s*:\s*"((?:[^"\\]|\\.)*)"/);
   if (!formMatch) {
-    const hasFormTag = /<form\b/i.test(loginHtml);
+    const loginActionIdx = loginHtml.indexOf('loginAction');
     throw new Error(
       `No se encontró el formulario de login de Algam (puede que hayan cambiado la página). ` +
-        `Diagnóstico: url=${loginPageUrl} length=${loginHtml.length} hasFormTag=${hasFormTag} ` +
-        `snippet=${JSON.stringify(loginHtml.slice(0, 500))}`,
+        `Diagnóstico: url=${loginPageUrl} length=${loginHtml.length} ` +
+        `aroundLoginAction=${JSON.stringify(loginHtml.slice(Math.max(0, loginActionIdx - 50), loginActionIdx + 300))}`,
     );
   }
-  const actionUrl = decodeHtmlAttr(formMatch[1]);
+  // Puede venir de un <form action="..."> (HTML, entidades &amp;) o de un
+  // "loginAction":"..." embebido en un <script> como JSON (temas a medida
+  // tipo Keycloakify — barras escapadas como \/) — se decodifica cada uno
+  // a su manera.
+  const actionUrl = formMatch[1].includes('\\')
+    ? JSON.parse(`"${formMatch[1]}"`)
+    : decodeHtmlAttr(formMatch[1]);
 
   const {response: afterLogin, url: afterLoginUrl} = await followRedirects(jar, actionUrl, {
     method: 'POST',
