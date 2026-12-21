@@ -483,9 +483,16 @@ async function fetchAlgamiberica() {
   // por defecto de Keycloak) porque esta instalación usa un tema propio —
   // comprobado a mano que la página de login solo tiene un <form>, así que
   // basta con coger el primero que tenga un atributo "action".
-  const formMatch = loginHtml.match(/<form\b[^>]*\baction="([^"]*)"[^>]*>/i);
+  const formMatch =
+    loginHtml.match(/<form\b[^>]*\baction="([^"]*)"[^>]*>/i) ||
+    loginHtml.match(/<form\b[^>]*\baction='([^']*)'[^>]*>/i);
   if (!formMatch) {
-    throw new Error('No se encontró el formulario de login de Algam (puede que hayan cambiado la página).');
+    const hasFormTag = /<form\b/i.test(loginHtml);
+    throw new Error(
+      `No se encontró el formulario de login de Algam (puede que hayan cambiado la página). ` +
+        `Diagnóstico: url=${loginPageUrl} length=${loginHtml.length} hasFormTag=${hasFormTag} ` +
+        `snippet=${JSON.stringify(loginHtml.slice(0, 500))}`,
+    );
   }
   const actionUrl = decodeHtmlAttr(formMatch[1]);
 
