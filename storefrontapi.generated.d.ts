@@ -840,7 +840,7 @@ export type AdminCollectionsForBannersQuery = {
 };
 
 export type AdminDescriptionProductsQueryVariables = StorefrontAPI.Exact<{
-  [key: string]: never;
+  after?: StorefrontAPI.InputMaybe<StorefrontAPI.Scalars['String']['input']>;
 }>;
 
 export type AdminDescriptionProductsQuery = {
@@ -855,6 +855,7 @@ export type AdminDescriptionProductsQuery = {
         >;
       }
     >;
+    pageInfo: Pick<StorefrontAPI.PageInfo, 'hasNextPage' | 'endCursor'>;
   };
 };
 
@@ -882,17 +883,6 @@ export type AdminHeroAutoQuery = {
       }
     >;
   };
-  featuredHome?: StorefrontAPI.Maybe<{
-    products: {
-      nodes: Array<
-        Pick<StorefrontAPI.Product, 'id' | 'title' | 'vendor'> & {
-          featuredImage?: StorefrontAPI.Maybe<
-            Pick<StorefrontAPI.Image, 'url' | 'altText'>
-          >;
-        }
-      >;
-    };
-  }>;
 };
 
 export type AdminHeroProductsQueryVariables = StorefrontAPI.Exact<{
@@ -2169,11 +2159,11 @@ interface GeneratedQueryTypes {
     return: AdminCollectionsForBannersQuery;
     variables: AdminCollectionsForBannersQueryVariables;
   };
-  '#graphql\n  query AdminDescriptionProducts {\n    products(first: 250, sortKey: TITLE) {\n      nodes {\n        id\n        handle\n        title\n        vendor\n        productType\n        featuredImage { url altText }\n        descriptionHtml\n      }\n    }\n  }\n': {
+  '#graphql\n  query AdminDescriptionProducts($after: String) {\n    products(first: 250, after: $after, sortKey: TITLE) {\n      nodes {\n        id\n        handle\n        title\n        vendor\n        productType\n        featuredImage { url altText }\n        descriptionHtml\n      }\n      pageInfo { hasNextPage endCursor }\n    }\n  }\n': {
     return: AdminDescriptionProductsQuery;
     variables: AdminDescriptionProductsQueryVariables;
   };
-  '#graphql\n  query AdminHeroAuto($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 1, sortKey: BEST_SELLING) {\n      nodes { id title vendor featuredImage { url altText } }\n    }\n    newest: products(first: 3, sortKey: CREATED_AT, reverse: true) {\n      nodes { id title vendor featuredImage { url altText } }\n    }\n    featuredHome: collectionByHandle(handle: "novedades-destacadas-home") {\n      products(first: 3) {\n        nodes { id title vendor featuredImage { url altText } }\n      }\n    }\n  }\n': {
+  '#graphql\n  query AdminHeroAuto($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 1, sortKey: BEST_SELLING) {\n      nodes { id title vendor featuredImage { url altText } }\n    }\n    newest: products(first: 3, sortKey: CREATED_AT, reverse: true) {\n      nodes { id title vendor featuredImage { url altText } }\n    }\n  }\n': {
     return: AdminHeroAutoQuery;
     variables: AdminHeroAutoQueryVariables;
   };

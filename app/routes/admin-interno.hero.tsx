@@ -35,11 +35,6 @@ const ADMIN_HERO_AUTO_QUERY = `#graphql
     newest: products(first: 3, sortKey: CREATED_AT, reverse: true) {
       nodes { id title vendor featuredImage { url altText } }
     }
-    featuredHome: collectionByHandle(handle: "novedades-destacadas-home") {
-      products(first: 3) {
-        nodes { id title vendor featuredImage { url altText } }
-      }
-    }
   }
 ` as const;
 
@@ -98,9 +93,13 @@ export async function loader({request, context}: Route.LoaderArgs) {
     };
   });
 
-  const newest = autoData.featuredHome?.products?.nodes?.length
-    ? autoData.featuredHome.products.nodes.slice(0, 3)
-    : autoData.newest.nodes;
+  // Mismos "3 más nuevos por fecha" que usa la home de verdad (ver
+  // _index.tsx) — antes esto miraba primero la colección curada
+  // "Novedades destacadas (Home)", que Víctor dejó de usar el
+  // 2026-11-22 precisamente porque se quedaba desactualizada sin que
+  // nadie lo notara; la vista previa de aquí se había quedado con la
+  // lógica vieja y ya no coincidía con lo que salía en la web.
+  const newest = autoData.newest.nodes;
   const bestselling = autoData.products.nodes[0] ?? null;
 
   const autoLeftCandidates: AutoCandidate[] = newest.map((p) => ({

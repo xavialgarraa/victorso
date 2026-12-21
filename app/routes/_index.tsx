@@ -267,7 +267,14 @@ export default function Homepage() {
 
   const hiddenAutoKeys = heroSettings.hiddenAutoKeys ?? [];
 
+  // Solo los 3 más nuevos para el hero (igual que la vista previa de
+  // /admin-interno/hero, que también usa 3) — "newest" trae 8 porque la
+  // sección "Novedades" de más abajo sí necesita esa cantidad para su
+  // cuadrícula, pero meter los 8 como slides sueltos del carrusel
+  // desbordaba el hero con muchas más tarjetas "novedad" de las que el
+  // panel daba a entender.
   const autoLeft: HeroSlide[] = newest
+    .slice(0, 3)
     .map((p) => ({
       key: `new-${p.id}`,
       href: `/products/${p.handle}`,
