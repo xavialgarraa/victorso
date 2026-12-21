@@ -1,4 +1,4 @@
-import {Fragment, useState} from 'react';
+import {Fragment, useEffect, useRef, useState} from 'react';
 import {Form, data, useActionData, useLoaderData, useNavigation, useRevalidator} from 'react-router';
 import type {Route} from './+types/admin-interno.descripcion';
 import {requireAdminUser} from '~/lib/adminSession.server';
@@ -11,6 +11,7 @@ import {
   type DescriptionSpec,
 } from '~/lib/productDescriptionTemplate';
 import {getAIProductDescription} from '~/lib/connectors/productDescriptionAI.server';
+import {setDoc, deleteDoc} from '~/lib/firestore.server';
 import {
   looksLikeIntroOnlyTemplate,
   looksLikeMissingDescription,
@@ -151,8 +152,16 @@ export async function action({request, context}: Route.ActionArgs) {
     // looksLikeUnstructuredDescription. getAIProductDescription ya limpia
     // el HTML por su cuenta antes de mandarlo a la IA.
     const originals = formData.getAll('productOriginalDescription').map(String);
+    const batchId = String(formData.get('batchId') || '');
+    const PROGRESS_COLLECTION = 'description_ai_batch_progress';
     const errors: string[] = [];
     let processed = 0;
+    let done = 0;
+
+    if (batchId) {
+      await setDoc(context.env, PROGRESS_COLLECTION, batchId, {total: ids.length, done: 0}).catch(() => {});
+    }
+
     await mapWithConcurrency(ids, BACKFILL_CONCURRENCY, async (id, i) => {
       try {
         const {html} = await getAIProductDescription(context.env, id, {
@@ -186,8 +195,17 @@ export async function action({request, context}: Route.ActionArgs) {
         processed++;
       } catch (error) {
         errors.push(`${titles[i]}: ${error instanceof Error ? error.message : 'Error desconocido.'}`);
+      } finally {
+        done++;
+        if (batchId) {
+          await setDoc(context.env, PROGRESS_COLLECTION, batchId, {total: ids.length, done}).catch(() => {});
+        }
       }
     });
+
+    if (batchId) {
+      await deleteDoc(context.env, PROGRESS_COLLECTION, batchId).catch(() => {});
+    }
     return data<ActionResult>({intent: 'backfill-ai', ok: true, processed, errors}, {headers});
   }
 
@@ -271,6 +289,50 @@ export default function AdminDescripcion() {
   // características y specs.
   const introOnlyDescription = products.filter((p) => looksLikeIntroOnlyTemplate(p.descriptionHtml));
   const nextEnrichBatch = introOnlyDescription.slice(0, BACKFILL_BATCH_SIZE);
+
+  // Porcentaje de avance del lote de IA en marcha (polling a la ruta de
+  // progreso mientras dura la petición) — sin esto el botón se quedaba en
+  // "Completando…" sin más info durante los minutos que tarda el lote.
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{done: number; total: number} | null>(null);
+  const missingBatchIdRef = useRef<HTMLInputElement>(null);
+  const formatBatchIdRef = useRef<HTMLInputElement>(null);
+  const enrichBatchIdRef = useRef<HTMLInputElement>(null);
+
+  function stampBatchId(ref: React.RefObject<HTMLInputElement | null>) {
+    return () => {
+      const id = crypto.randomUUID();
+      if (ref.current) ref.current.value = id;
+      setActiveBatchId(id);
+      setBatchProgress(null);
+    };
+  }
+
+  useEffect(() => {
+    if (!isBusy || busyIntent !== 'backfill-ai' || !activeBatchId) return;
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const res = await fetch(`/admin-interno/descripcion/progress?id=${activeBatchId}`);
+        const json = (await res.json()) as {done: number; total: number};
+        if (!cancelled) setBatchProgress(json);
+      } catch {
+        // Si falla el polling no pasa nada — el botón sigue en "Completando…".
+      }
+    };
+    tick();
+    const interval = setInterval(tick, 1200);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [isBusy, busyIntent, activeBatchId]);
+
+  function progressLabel(fallback: string) {
+    if (!batchProgress || batchProgress.total === 0) return fallback;
+    const pct = Math.round((batchProgress.done / batchProgress.total) * 100);
+    return `${fallback} ${batchProgress.done}/${batchProgress.total} (${pct}%)`;
+  }
 
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<PickerProduct | null>(null);
@@ -367,6 +429,7 @@ export default function AdminDescripcion() {
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
             <input type="hidden" name="batchKind" value="missing" />
+            <input type="hidden" name="batchId" ref={missingBatchIdRef} />
             {nextBackfillBatch.map((p) => (
               <Fragment key={p.id}>
                 <input type="hidden" name="productId" value={p.id} />
@@ -376,10 +439,15 @@ export default function AdminDescripcion() {
                 <input type="hidden" name="productOriginalDescription" value="" />
               </Fragment>
             ))}
-            <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={isBusy}
+              onClick={stampBatchId(missingBatchIdRef)}
+            >
               {isBusy && busyBatchKind === 'missing' && <span className="admin-spinner" aria-hidden="true" />}
               {isBusy && busyBatchKind === 'missing'
-                ? 'Generando…'
+                ? progressLabel('Generando…')
                 : `Generar con IA para ${nextBackfillBatch.length} de ${missingDescription.length}`}
             </button>
           </Form>
@@ -411,6 +479,7 @@ export default function AdminDescripcion() {
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
             <input type="hidden" name="batchKind" value="format" />
+            <input type="hidden" name="batchId" ref={formatBatchIdRef} />
             {nextFormatBatch.map((p) => (
               <Fragment key={p.id}>
                 <input type="hidden" name="productId" value={p.id} />
@@ -420,10 +489,15 @@ export default function AdminDescripcion() {
                 <input type="hidden" name="productOriginalDescription" value={p.descriptionHtml} />
               </Fragment>
             ))}
-            <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={isBusy}
+              onClick={stampBatchId(formatBatchIdRef)}
+            >
               {isBusy && busyBatchKind === 'format' && <span className="admin-spinner" aria-hidden="true" />}
               {isBusy && busyBatchKind === 'format'
-                ? 'Arreglando…'
+                ? progressLabel('Arreglando…')
                 : `Arreglar formato para ${nextFormatBatch.length} de ${unstructuredDescription.length}`}
             </button>
           </Form>
@@ -442,6 +516,7 @@ export default function AdminDescripcion() {
           <Form method="post" style={{marginTop: 14}}>
             <input type="hidden" name="intent" value="backfill-ai" />
             <input type="hidden" name="batchKind" value="enrich" />
+            <input type="hidden" name="batchId" ref={enrichBatchIdRef} />
             {nextEnrichBatch.map((p) => (
               <Fragment key={p.id}>
                 <input type="hidden" name="productId" value={p.id} />
@@ -451,10 +526,15 @@ export default function AdminDescripcion() {
                 <input type="hidden" name="productOriginalDescription" value={p.descriptionHtml} />
               </Fragment>
             ))}
-            <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={isBusy}
+              onClick={stampBatchId(enrichBatchIdRef)}
+            >
               {isBusy && busyBatchKind === 'enrich' && <span className="admin-spinner" aria-hidden="true" />}
               {isBusy && busyBatchKind === 'enrich'
-                ? 'Completando…'
+                ? progressLabel('Completando…')
                 : `Completar ${nextEnrichBatch.length} de ${introOnlyDescription.length}`}
             </button>
           </Form>
