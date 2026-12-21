@@ -774,6 +774,11 @@ body.nav-open { overflow: hidden; }
    se ve ENTERA (object-fit:contain) sobre un fondo hecho con la misma
    foto, difuminada y oscurecida, que rellena el resto del banner. */
 .storehero__slide--caratula .storehero__slide-img {
+  /* Un poco más grande que el hueco disponible (inset negativo en vez de
+     0) para que la foto no se quede pequeña y perdida en medio de tanto
+     fondo difuminado — object-fit:contain sigue sin recortar el
+     producto, solo se agranda el lienzo en el que se centra. */
+  inset: -7%; width: 114%; height: 114%;
   object-fit: contain; object-position: 88% center;
   filter: drop-shadow(0 18px 34px rgba(0,0,0,.45));
 }
