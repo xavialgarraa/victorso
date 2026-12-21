@@ -146,11 +146,31 @@ export function parseWalkasseFeed(csvText: string): WalkasseProduct[] {
   return products;
 }
 
+// Sin límite, un servidor de Walkasse lento o colgado deja el fetch
+// pendiente indefinidamente — y como el recuento de "marcados para la
+// web" de las tres pestañas (ver admin-interno/distribuidores) viene de
+// una única promesa compartida, eso dejaba los TRES contadores en "…"
+// para siempre, no solo el de Walkasse (en vivo), aunque Zentralmedia y
+// Midwich no dependieran para nada de Walkasse.
+const FETCH_TIMEOUT_MS = 10_000;
+
 /** Descarga y parsea el feed real de Walkasse. La URL ya resuelta (con
  * usuario/clave sustituidos) viene de la config del proveedor en
  * Firestore — ver suppliers.server.ts / resolveFeedUrl. */
 export async function fetchWalkasseFeed(feedUrl: string): Promise<WalkasseProduct[]> {
-  const response = await fetch(feedUrl);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(feedUrl, {signal: controller.signal});
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`El feed de Walkasse no respondió en ${FETCH_TIMEOUT_MS / 1000}s.`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!response.ok) {
     throw new Error(`No se pudo descargar el feed de Walkasse (${response.status}).`);
   }
