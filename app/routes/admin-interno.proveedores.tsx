@@ -84,6 +84,7 @@ function LastRunBadge({run}: {run: SyncRunLog | undefined}) {
         month: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
+        timeZone: 'Europe/Madrid',
       })}
       {' · '}
       {run.changedCount} cambios
@@ -1328,7 +1329,7 @@ export default function AdminProveedores() {
                           {syncRunLabel(run.type).text}
                         </span>
                       </td>
-                      <td>{new Date(run.finishedAt).toLocaleString()}</td>
+                      <td>{new Date(run.finishedAt).toLocaleString('es-ES', {timeZone: 'Europe/Madrid'})}</td>
                       <td>{run.triggeredBy}</td>
                       <td>
                         {run.matchedCount} coinciden, {run.changedCount} cambios, {run.unmatchedCount} sin match

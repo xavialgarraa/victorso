@@ -50,7 +50,7 @@ export default function AdminSolicitudes() {
               <div style={{display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8}}>
                 <strong>{request.name}</strong>
                 <span style={{color: '#9a9aa2', fontSize: '.82rem'}}>
-                  {new Date(request.createdAt).toLocaleString()}
+                  {new Date(request.createdAt).toLocaleString('es-ES', {timeZone: 'Europe/Madrid'})}
                 </span>
               </div>
               <div style={{fontSize: '.85rem', color: '#6b6b73', margin: '4px 0'}}>

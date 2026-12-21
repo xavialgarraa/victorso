@@ -48,6 +48,7 @@ export default function Article() {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: 'Europe/Madrid',
   }).format(new Date(article.publishedAt));
 
   return (

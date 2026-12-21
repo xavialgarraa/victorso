@@ -112,7 +112,7 @@ export function ProductReviews({
               <div className="review__head">
                 <span className="review__author">{r.name}</span>
                 <span className="review__date">
-                  {new Date(r.createdAt).toLocaleDateString()}
+                  {new Date(r.createdAt).toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid'})}
                 </span>
               </div>
               <Stars rating={r.rating} />

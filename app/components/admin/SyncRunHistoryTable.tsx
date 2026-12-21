@@ -303,7 +303,7 @@ export function SyncRunHistoryTable({
                   style={{cursor: 'pointer', background: isOpen ? '#fafafb' : undefined}}
                 >
                   <td style={{color: '#9a9aa2'}}>{isOpen ? '▾' : '▸'}</td>
-                  <td style={{whiteSpace: 'nowrap'}}>{new Date(run.finishedAt).toLocaleString()}</td>
+                  <td style={{whiteSpace: 'nowrap'}}>{new Date(run.finishedAt).toLocaleString('es-ES', {timeZone: 'Europe/Madrid'})}</td>
                   <td>{run.supplierName}</td>
                   <td>
                     <span className={`admin-badge ${syncRunLabel(run.type).badgeClass}`}>{syncRunLabel(run.type).text}</span>

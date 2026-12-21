@@ -468,6 +468,7 @@ function DistributorHistoryTable({history}: {history: DistributorSyncHistoryEntr
                       year: 'numeric',
                       hour: '2-digit',
                       minute: '2-digit',
+                      timeZone: 'Europe/Madrid',
                     })}
                   </td>
                   <td>
@@ -804,7 +805,7 @@ export default function AdminDistribuidores() {
                 <span className="dist-tab__badge">En vivo</span>
               ) : meta ? (
                 <span className="dist-tab__meta">
-                  {meta.totalCount} productos · act. {new Date(meta.updatedAt).toLocaleString('es-ES', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}
+                  {meta.totalCount} productos · act. {new Date(meta.updatedAt).toLocaleString('es-ES', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid'})}
                   {lastRun && !lastRun.ok && <> · ⚠ falló la última sync</>}
                 </span>
               ) : (

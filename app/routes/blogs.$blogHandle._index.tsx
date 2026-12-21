@@ -76,6 +76,7 @@ function ArticleItem({
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone: 'Europe/Madrid',
   }).format(new Date(article.publishedAt!));
   return (
     <Link className="blog-card" to={`/blogs/${article.blog.handle}/${article.handle}`}>

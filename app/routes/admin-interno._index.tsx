@@ -40,7 +40,7 @@ export default function AdminDashboard() {
           <span className="admin-stat__label">Activos</span>
         </div>
         <div className="admin-stat">
-          <span className="admin-stat__value">{lastRun ? new Date(lastRun.finishedAt).toLocaleDateString() : '—'}</span>
+          <span className="admin-stat__value">{lastRun ? new Date(lastRun.finishedAt).toLocaleDateString('es-ES', {timeZone: 'Europe/Madrid'}) : '—'}</span>
           <span className="admin-stat__label">Última sincronización</span>
         </div>
         <div className="admin-stat">
@@ -105,7 +105,7 @@ export default function AdminDashboard() {
                       {syncRunLabel(run.type).text}
                     </span>
                   </td>
-                  <td>{new Date(run.finishedAt).toLocaleString()}</td>
+                  <td>{new Date(run.finishedAt).toLocaleString('es-ES', {timeZone: 'Europe/Madrid'})}</td>
                   <td>
                     {run.matchedCount} coinciden, {run.changedCount} cambios
                     {run.errors.length > 0 && (

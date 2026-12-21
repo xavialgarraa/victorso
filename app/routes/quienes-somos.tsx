@@ -205,9 +205,12 @@ export default function AboutPage() {
                   </div>
                   <div className="blog-card__body">
                     <span className="blog-card__date">
-                      {new Intl.DateTimeFormat('es-ES', {year: 'numeric', month: 'long', day: 'numeric'}).format(
-                        new Date(article.publishedAt),
-                      )}
+                      {new Intl.DateTimeFormat('es-ES', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                        timeZone: 'Europe/Madrid',
+                      }).format(new Date(article.publishedAt))}
                     </span>
                     <h3>{article.title}</h3>
                   </div>
