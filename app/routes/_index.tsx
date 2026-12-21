@@ -296,12 +296,7 @@ export default function Homepage() {
       title: p.title,
       description: p.description,
       brandLogo: findBrandLogoByVendor(p.vendor),
-      // DEBUG TEMPORAL
-      priceNode: (
-        <div className="storehero__price" style={{color: 'yellow', fontSize: 11}}>
-          DEBUG: {JSON.stringify(p.priceRange)} | compareAt: {JSON.stringify(p.compareAtPriceRange)}
-        </div>
-      ),
+      priceNode: heroPriceNode(p.priceRange.minVariantPrice, p.compareAtPriceRange?.minVariantPrice?.amount),
       cta: t('storeHeroNewCta'),
       ctaClass: 'btn--outline' as const,
       addToCart: p.selectedOrFirstAvailableVariant?.availableForSale
