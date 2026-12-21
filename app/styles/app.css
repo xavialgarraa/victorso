@@ -788,6 +788,13 @@ body.nav-open { overflow: hidden; }
   filter: blur(50px) saturate(1.3) brightness(.44); transform: scale(1.18);
 }
 @media (prefers-reduced-motion: reduce) { .storehero__slide--caratula .storehero__slide-img { transition: none; } }
+/* En móvil el texto ocupa casi todo el ancho (ver .storehero__info al
+   91% más arriba) — agrandar la foto tanto como en escritorio la
+   empujaría contra el título/badge. Se deja más pegada al borde
+   derecho y con menos margen de sobra. */
+@media (max-width: 560px) {
+  .storehero__slide--caratula .storehero__slide-img { inset: -2%; width: 104%; height: 104%; object-position: 96% center; }
+}
 
 @media (prefers-reduced-motion: reduce) { .storehero__track { transition: none; } }
 
