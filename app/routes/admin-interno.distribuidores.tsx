@@ -8,7 +8,7 @@ import {
   getDistributorProducts,
   getSelection,
   saveSelection,
-  listDistributorSyncHistory,
+  listAllDistributorSyncHistory,
   pruneDeletedFromSelection,
   type DistributorProduct,
   type DistributorSyncHistoryEntry,
@@ -73,21 +73,24 @@ export async function loader({request, context}: Route.LoaderArgs) {
   // tenía este cuidado). Con un fallo así de puntual no hay nada que
   // "arreglar" — se registra para revisarlo si se repite, y la página se
   // sirve igualmente con esa pieza vacía en vez de romperse entera.
-  const [ftpMetas, allProducts, selection, catalog, stelOrderHistory] = await Promise.all([
-    // El historial completo (14 ejecuciones) solo hace falta del
-    // proveedor que se está viendo — de los demás basta la última, para
-    // el punto de estado de la fila de arriba ("conectado"/"falló").
+  const [allHistory, ftpMetasOnly, allProducts, selection, catalog, stelOrderHistory] = await Promise.all([
+    // Se lee la colección de historial UNA sola vez para todos los
+    // proveedores FTP a la vez (antes se leía una vez POR proveedor —
+    // con Algam sumado, era releer la misma colección entera 3 veces en
+    // la misma carga de página, de sobra para rozar el límite de tiempo
+    // de Oxygen en un arranque en frío).
+    listAllDistributorSyncHistory(context.env).catch((error) => {
+      console.error('[admin-interno/distribuidores] listAllDistributorSyncHistory falló', error);
+      return [];
+    }),
     Promise.all(
       ftpSuppliers.map(async (s) => {
         try {
-          const [meta, history] = await Promise.all([
-            getDistributorFeedMeta(context.env, s.id),
-            listDistributorSyncHistory(context.env, s.id, s.id === supplierId ? 14 : 1),
-          ]);
-          return {id: s.id, meta, history};
+          const meta = await getDistributorFeedMeta(context.env, s.id);
+          return {id: s.id, meta};
         } catch (error) {
-          console.error(`[admin-interno/distribuidores] ftpMeta/history(${s.id}) falló`, error);
-          return {id: s.id, meta: null, history: []};
+          console.error(`[admin-interno/distribuidores] getDistributorFeedMeta(${s.id}) falló`, error);
+          return {id: s.id, meta: null};
         }
       }),
     ),
@@ -125,6 +128,14 @@ export async function loader({request, context}: Route.LoaderArgs) {
         })
       : Promise.resolve([]),
   ]);
+
+  const ftpMetas = ftpMetasOnly.map((m) => ({
+    ...m,
+    // El historial completo (14 ejecuciones) solo hace falta del
+    // proveedor que se está viendo — de los demás basta la última, para
+    // el punto de estado de la fila de arriba ("conectado"/"falló").
+    history: allHistory.filter((h) => h.supplierId === m.id).slice(0, m.id === supplierId ? 14 : 1),
+  }));
 
   // Productos cuyo EAN ya existe en Shopify — para Walkasse esto es "ya se
   // sincroniza" por el mecanismo de siempre (ver /admin-interno/proveedores),

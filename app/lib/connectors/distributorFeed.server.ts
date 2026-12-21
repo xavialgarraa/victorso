@@ -76,6 +76,16 @@ export type DistributorSyncHistoryEntry = {
   details?: DistributorSyncHistoryDetails;
 };
 
+/** Todo el historial de sincronización, de todos los proveedores a la vez
+ * (más recientes primero). Para cuando hace falta el de varios
+ * proveedores en la misma carga (ver /admin-interno/distribuidores) — así
+ * se lee la colección entera UNA vez en vez de una vez por proveedor, que
+ * es justo lo que la hacía más pesada de lo necesario al sumar Algam. */
+export async function listAllDistributorSyncHistory(env: Env): Promise<DistributorSyncHistoryEntry[]> {
+  const docs = await listDocs<DistributorSyncHistoryEntry>(env, HISTORY_COLLECTION);
+  return docs.map((d) => d.data).sort((a, b) => (a.ranAt < b.ranAt ? 1 : -1));
+}
+
 /** Las últimas ejecuciones de un proveedor, más recientes primero. El
  * script externo ya solo conserva como mucho ~60 (ver HISTORY_KEEP
  * ahí), así que traerlas todas y cortar aquí es simple y suficiente. */
@@ -84,19 +94,35 @@ export async function listDistributorSyncHistory(
   supplierId: string,
   limit = 14,
 ): Promise<DistributorSyncHistoryEntry[]> {
-  const docs = await listDocs<DistributorSyncHistoryEntry>(env, HISTORY_COLLECTION);
-  return docs
-    .map((d) => d.data)
-    .filter((h) => h.supplierId === supplierId)
-    .sort((a, b) => (a.ranAt < b.ranAt ? 1 : -1))
-    .slice(0, limit);
+  const all = await listAllDistributorSyncHistory(env);
+  return all.filter((h) => h.supplierId === supplierId).slice(0, limit);
 }
 
+type DistributorFeedChunk = {supplierId: string; chunkIndex: number; items: DistributorProduct[]};
+
+/** Lee solo los chunks de ESTE proveedor, pidiéndolos uno a uno por su id
+ * (que ya sabemos construir: "{supplierId}__{i}") en vez de listar y
+ * filtrar la colección entera — antes, pedir el catálogo de cualquier
+ * proveedor traía también los chunks de TODOS los demás (con Algam
+ * sumado, ~100 documentos de sobra en cada carga de la página), lo que
+ * engordaba cada petición sin necesidad y podía acercarse al límite de
+ * tiempo/CPU de Oxygen en un arranque en frío. Si no hay meta (primer
+ * proveedor nunca sincronizado, o falló el PATCH del meta a medio
+ * escribir), se recurre a listar la colección como antes — más lento,
+ * pero sigue funcionando en vez de devolver vacío.
+ */
 export async function listDistributorProducts(env: Env, supplierId: string): Promise<DistributorProduct[]> {
-  const chunks = await listDocs<{supplierId: string; chunkIndex: number; items: DistributorProduct[]}>(
-    env,
-    CHUNK_COLLECTION,
-  );
+  const meta = await getDoc<DistributorFeedMeta>(env, META_COLLECTION, supplierId);
+  if (meta && Number.isFinite(meta.chunkCount)) {
+    const chunks = await Promise.all(
+      Array.from({length: meta.chunkCount}, (_, i) =>
+        getDoc<DistributorFeedChunk>(env, CHUNK_COLLECTION, `${supplierId}__${i}`),
+      ),
+    );
+    return chunks.filter((c): c is DistributorFeedChunk => c !== null).flatMap((c) => c.items ?? []);
+  }
+
+  const chunks = await listDocs<DistributorFeedChunk>(env, CHUNK_COLLECTION);
   return chunks
     .filter((c) => c.data.supplierId === supplierId)
     .sort((a, b) => a.data.chunkIndex - b.data.chunkIndex)
