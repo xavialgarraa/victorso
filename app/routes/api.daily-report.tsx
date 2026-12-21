@@ -92,13 +92,21 @@ export async function action({request, context}: Route.ActionArgs) {
     'midwich',
     (r) => `${r.pendingPriceChanges ?? 0} cambio(s) de precio detectado(s) (no se aplica nada solo).`,
   );
+  addSyncRunItem(
+    'Algam Ibérica — vigilancia de precio',
+    'algamiberica',
+    (r) => `${r.pendingPriceChanges ?? 0} cambio(s) de precio detectado(s) (no se aplica nada solo).`,
+  );
 
-  // Descarga FTP real (runner self-hosted con IP fija de Oracle) — si esto
-  // falla o no se ejecuta, los dos de arriba (vigilancia de precio) están
+  // Descarga del catálogo (runner self-hosted con IP fija de Oracle) — si
+  // esto falla o no se ejecuta, las vigilancias de precio de arriba están
   // comparando contra un catálogo viejo sin que se note a simple vista.
+  // Algam no es FTP (login + CSV, ver sync-ftp-feeds.mjs) pero corre en el
+  // mismo script y el mismo runner, así que se comprueba igual.
   for (const [supplierId, label] of [
     ['zentralmedia', 'Zentralmedia — descarga FTP (Oracle)'],
     ['midwich', 'Midwich — descarga FTP (Oracle)'],
+    ['algamiberica', 'Algam Ibérica — descarga (login + CSV, Oracle)'],
   ] as const) {
     const [latest] = await listDistributorSyncHistory(context.env, supplierId, 1);
     const ranRecently = isRecent(latest?.ranAt, DISTRIBUTOR_FTP_FRESHNESS_WINDOW_HOURS);

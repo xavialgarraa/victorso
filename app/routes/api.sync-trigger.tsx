@@ -23,6 +23,7 @@ import {
 const DISTRIBUTOR_PRICE_WATCH_SUPPLIERS = [
   {id: 'zentralmedia', name: 'Zentralmedia'},
   {id: 'midwich', name: 'Midwich'},
+  {id: 'algamiberica', name: 'Algam Ibérica'},
 ];
 
 /**
