@@ -499,8 +499,8 @@ function SlideFields({
           {previewImage && <img className="storehero__slide-img" src={previewImage} alt="" />}
           {!hideOverlay && (
             <>
-              {badge && <span className={`storehero__badge ${badgeClass}`}>{badge}</span>}
               <div className="storehero__info">
+                {badge && <span className={`storehero__badge ${badgeClass}`}>{badge}</span>}
                 {eyebrow && <div className="storehero__eyebrow">{eyebrow}</div>}
                 <h2 className="storehero__title">{title || 'Título del slide'}</h2>
                 {product && (
