@@ -9,7 +9,11 @@ export const PRODUCT_CARD_FRAGMENT = `#graphql
     handle
     title
     vendor
-    description(truncateAt: 110)
+    # 220 en vez de 110: más margen para que truncateToSentence (ver
+    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo
+    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que
+    # ni siquiera quepa una frase completa.
+    description(truncateAt: 220)
     featuredImage {
       id
       altText

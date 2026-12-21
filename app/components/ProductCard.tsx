@@ -7,6 +7,7 @@ import {WishlistButton} from '~/components/WishlistButton';
 import {Icon} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {parseReviewStats} from '~/lib/reviewStats';
+import {truncateToSentence} from '~/lib/text';
 
 const LOW_STOCK_THRESHOLD = 3;
 
@@ -63,7 +64,12 @@ export function ProductCard({product}: {product: ProductCardFragment}) {
               <span className="pcard__reviews">({stats.count})</span>
             </div>
           )}
-          {product.description && <p className="pcard__desc">{product.description}</p>}
+          {/* Solo se ve en la vista de lista (en cuadrícula va oculto por
+              CSS) — se corta en un punto de verdad en vez de a media
+              palabra con "…", ver truncateToSentence. */}
+          {product.description && (
+            <p className="pcard__desc">{truncateToSentence(product.description, 170)}</p>
+          )}
         </div>
       </Link>
       <div className="pcard__footer">
