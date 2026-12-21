@@ -12,6 +12,16 @@ const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 let cachedToken: {accessToken: string; expiresAt: number} | null = null;
+// En un arranque en frío (worker recién despertado), el loader de
+// /admin-interno/distribuidores pide varias cosas de Firestore A LA VEZ
+// (Promise.all) — sin esto, cada una ve el caché vacío y le pide a Google
+// SU PROPIO token al mismo tiempo, varias peticiones idénticas en el
+// mismo segundo. Google puede rechazar ese JWT ya usado en la segunda
+// petición en adelante, y eso era el 500 real que solo pasaba "la
+// primera vez" (recargar ya encontraba el token cacheado de la primera
+// que sí había tenido éxito). Con esto, las llamadas concurrentes
+// comparten la misma promesa en vez de duplicar la petición.
+let pendingTokenRequest: Promise<string> | null = null;
 
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = '';
@@ -77,33 +87,49 @@ export async function getGoogleAccessToken(env: Env): Promise<string> {
     return cachedToken.accessToken;
   }
 
-  const assertion = await signServiceAccountJwt(env);
-  const response = await fetch(TOKEN_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion,
-    }),
-  });
-
-  const data = (await response.json()) as {
-    access_token?: string;
-    expires_in?: number;
-    error?: string;
-    error_description?: string;
-  };
-
-  if (!response.ok || !data.access_token) {
-    throw new Error(
-      `No se pudo autenticar con la cuenta de servicio de Google: ${data.error_description || data.error || response.status}`,
-    );
+  if (pendingTokenRequest) {
+    return pendingTokenRequest;
   }
 
-  cachedToken = {
-    accessToken: data.access_token,
-    expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000 - 5 * 60 * 1000,
-  };
+  pendingTokenRequest = (async () => {
+    const assertion = await signServiceAccountJwt(env);
+    const response = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion,
+      }),
+    });
 
-  return cachedToken.accessToken;
+    const data = (await response.json()) as {
+      access_token?: string;
+      expires_in?: number;
+      error?: string;
+      error_description?: string;
+    };
+
+    if (!response.ok || !data.access_token) {
+      throw new Error(
+        `No se pudo autenticar con la cuenta de servicio de Google: ${data.error_description || data.error || response.status}`,
+      );
+    }
+
+    cachedToken = {
+      accessToken: data.access_token,
+      expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000 - 5 * 60 * 1000,
+    };
+
+    return cachedToken.accessToken;
+  })();
+
+  try {
+    return await pendingTokenRequest;
+  } finally {
+    // Se limpia tanto si ha ido bien (ya está cachedToken, no hace falta
+    // seguir compartiendo esta promesa) como si ha fallado (para que la
+    // siguiente llamada lo intente de nuevo en vez de quedarse pegada a
+    // una promesa ya rechazada para siempre).
+    pendingTokenRequest = null;
+  }
 }
