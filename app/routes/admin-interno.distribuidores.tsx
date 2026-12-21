@@ -48,7 +48,24 @@ const SUPPLIERS = [
 
 const PAGE_SIZE = 60;
 
-export async function loader({request, context}: Route.LoaderArgs) {
+export async function loader(args: Route.LoaderArgs) {
+  try {
+    return await realLoader(args);
+  } catch (error) {
+    // DEBUG TEMPORAL -- diagnosticando el 500 de "la primera vez tras
+    // desplegar", quitar en cuanto se identifique la causa real.
+    console.error('[admin-interno/distribuidores] loader falló', error);
+    return data({
+      debugError: {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        name: error instanceof Error ? error.name : undefined,
+      },
+    });
+  }
+}
+
+async function realLoader({request, context}: Route.LoaderArgs) {
   const {user, headers} = await requireAdminUser(request, context.env);
   const url = new URL(request.url);
   const supplierId = url.searchParams.get('supplier') || SUPPLIERS[0].id;
@@ -737,6 +754,16 @@ function ProductCard({
 }
 
 export default function AdminDistribuidores() {
+  const loaderData = useLoaderData<typeof loader>();
+  if ('debugError' in loaderData) {
+    return (
+      <pre style={{whiteSpace: 'pre-wrap', padding: 24, fontSize: 13}}>
+        {loaderData.debugError.name}: {loaderData.debugError.message}
+        {'\n\n'}
+        {loaderData.debugError.stack}
+      </pre>
+    );
+  }
   const {
     user,
     ftpMetas,
@@ -754,7 +781,7 @@ export default function AdminDistribuidores() {
     connectedEans,
     connectedProductIds,
     stelOrderHistory,
-  } = useLoaderData<typeof loader>();
+  } = loaderData;
   const [searchParams] = useSearchParams();
   const navigation = useNavigation();
   const actionData = useActionData<typeof action>();
