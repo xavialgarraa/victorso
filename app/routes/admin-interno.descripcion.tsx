@@ -120,6 +120,22 @@ function parseJsonArray<T>(formData: FormData, key: string): T[] {
   }
 }
 
+// El lote de IA tardaba minutos porque procesaba los productos de uno en
+// uno (IA + Firestore + Shopify, en serie) — con esto varios productos se
+// procesan a la vez, sin disparar los 10 a la vez contra la Admin API.
+const BACKFILL_CONCURRENCY = 4;
+
+async function mapWithConcurrency<T>(items: T[], concurrency: number, fn: (item: T, index: number) => Promise<void>): Promise<void> {
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      await fn(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(concurrency, items.length)}, worker));
+}
+
 export async function action({request, context}: Route.ActionArgs) {
   const {headers} = await requireAdminUser(request, context.env);
   const formData = await request.formData();
@@ -137,9 +153,9 @@ export async function action({request, context}: Route.ActionArgs) {
     const originals = formData.getAll('productOriginalDescription').map(String);
     const errors: string[] = [];
     let processed = 0;
-    for (let i = 0; i < ids.length; i++) {
+    await mapWithConcurrency(ids, BACKFILL_CONCURRENCY, async (id, i) => {
       try {
-        const {html} = await getAIProductDescription(context.env, ids[i], {
+        const {html} = await getAIProductDescription(context.env, id, {
           title: titles[i] || '',
           vendor: vendors[i] || '',
           category: categories[i] || '',
@@ -147,7 +163,7 @@ export async function action({request, context}: Route.ActionArgs) {
         });
         if (!html) {
           errors.push(`${titles[i]}: la IA no está disponible (falta ANTHROPIC_API_KEY) o no devolvió texto.`);
-          continue;
+          return;
         }
         const result = await adminQuery<{
           productUpdate: {product: {id: string} | null; userErrors: Array<{message: string}>};
@@ -161,17 +177,17 @@ export async function action({request, context}: Route.ActionArgs) {
               }
             }
           `,
-          {input: {id: ids[i], descriptionHtml: html}},
+          {input: {id, descriptionHtml: html}},
         );
         if (result.productUpdate.userErrors.length > 0) {
           errors.push(`${titles[i]}: ${result.productUpdate.userErrors.map((e) => e.message).join(', ')}`);
-          continue;
+          return;
         }
         processed++;
       } catch (error) {
         errors.push(`${titles[i]}: ${error instanceof Error ? error.message : 'Error desconocido.'}`);
       }
-    }
+    });
     return data<ActionResult>({intent: 'backfill-ai', ok: true, processed, errors}, {headers});
   }
 
