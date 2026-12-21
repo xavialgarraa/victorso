@@ -31,10 +31,30 @@ export function Footer({footer: footerPromise, header, publicStoreDomain}: Foote
             audiovisual de calidad profesional.
           </p>
           <div className="footer__social">
-            {/* TODO: sustituir por las URLs reales de Instagram/Facebook/YouTube cuando se tengan */}
-            <span aria-hidden="true"><Icon name="instagram" /></span>
-            <span aria-hidden="true"><Icon name="facebook" /></span>
-            <span aria-hidden="true"><Icon name="youtube" /></span>
+            <a
+              href="https://www.instagram.com/victorsoprofessional/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+            >
+              <Icon name="instagram" />
+            </a>
+            <a
+              href="https://www.facebook.com/victorsoprofessional"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+            >
+              <Icon name="facebook" />
+            </a>
+            <a
+              href="https://www.youtube.com/@VictorsoProfessional"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="YouTube"
+            >
+              <Icon name="youtube" />
+            </a>
             <a
               href="https://www.tiktok.com/@emilio.victorso"
               target="_blank"
