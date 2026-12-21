@@ -150,13 +150,19 @@ function HeroPanel({id, slides, intervalMs = 6000}: {id: string; slides: HeroSli
 
           if (s.hideOverlay) {
             // Sin texto ni botón: el slide entero es un único enlace.
+            const imgs = (
+              <>
+                {isCaratula && <img className="storehero__slide-bg" src={s.image} alt="" aria-hidden="true" loading="lazy" />}
+                <img className="storehero__slide-img" src={s.image} alt="" loading="lazy" />
+              </>
+            );
             return s.external ? (
               <a key={s.key} ref={setRef} className={className} style={slideStyle} href={s.href} target="_blank" rel="noopener noreferrer" onClickCapture={onClickCapture}>
-                <img className="storehero__slide-img" src={s.image} alt="" loading="lazy" />
+                {imgs}
               </a>
             ) : (
               <Link key={s.key} ref={setRef} className={className} style={slideStyle} to={s.href} onClickCapture={onClickCapture}>
-                <img className="storehero__slide-img" src={s.image} alt="" loading="lazy" />
+                {imgs}
               </Link>
             );
           }
@@ -174,6 +180,7 @@ function HeroPanel({id, slides, intervalMs = 6000}: {id: string; slides: HeroSli
               ) : (
                 <Link {...bgProps} to={s.href} />
               )}
+              {isCaratula && <img className="storehero__slide-bg" src={s.image} alt="" aria-hidden="true" loading="lazy" />}
               <img className="storehero__slide-img" src={s.image} alt="" loading="lazy" />
               {s.badge && <span className={`storehero__badge ${s.badgeClass}`}>{s.badge}</span>}
               {s.brandLogo && (

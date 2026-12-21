@@ -2,6 +2,7 @@ import type {CSSProperties} from 'react';
 import {useLoaderData, Link} from 'react-router';
 import type {Route} from './+types/_index';
 import {Money} from '@shopify/hydrogen';
+import type {MoneyV2} from '@shopify/hydrogen/storefront-api-types';
 import {PRODUCT_CARD_FRAGMENT, MENU_FRAGMENT} from '~/lib/fragments';
 import {findCategoriesMenuItem, categoryGroups, subcategoriesOf} from '~/lib/categoryMenu';
 import {ProductCard} from '~/components/ProductCard';
@@ -210,6 +211,27 @@ export async function loader({context, request}: Route.LoaderArgs) {
   };
 }
 
+/** Mismo bloque "ahora/antes" para cualquier slide del hero con precio
+ * (vinculado a mano, novedad o más vendido) — antes solo lo tenían los
+ * dos primeros, así que las tarjetas de "novedad" del relleno automático
+ * se quedaban sin precio aunque el dato ya estuviera disponible. */
+function heroPriceNode(price?: Pick<MoneyV2, 'amount' | 'currencyCode'>, compareAtAmount?: string) {
+  if (!price) return undefined;
+  const onSale = compareAtAmount && parseFloat(compareAtAmount) > parseFloat(price.amount);
+  return (
+    <div className="storehero__price">
+      <span className="now">
+        <Money data={price} />
+      </span>
+      {onSale && compareAtAmount && (
+        <span className="was">
+          <Money data={{amount: compareAtAmount, currencyCode: price.currencyCode}} />
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function Homepage() {
   const {newest, bestselling, offers, bestsellers, collections, catColumns, manualSlides, heroSettings, linkedProducts, faq} =
     useLoaderData<typeof loader>();
@@ -239,18 +261,7 @@ export default function Homepage() {
       badgeClass: onSale ? 'storehero__badge--offer' : slide.badgeClass,
       eyebrow: slide.eyebrow,
       title: slide.title,
-      priceNode: price ? (
-        <div className="storehero__price">
-          <span className="now">
-            <Money data={price} />
-          </span>
-          {onSale && compareAtAmount && (
-            <span className="was">
-              <Money data={{amount: compareAtAmount, currencyCode: price.currencyCode}} />
-            </span>
-          )}
-        </div>
-      ) : undefined,
+      priceNode: heroPriceNode(price, compareAtAmount),
       cta: slide.cta,
       ctaClass: slide.ctaClass,
       hideOverlay: slide.hideOverlay,
@@ -285,6 +296,7 @@ export default function Homepage() {
       title: p.title,
       description: p.description,
       brandLogo: findBrandLogoByVendor(p.vendor),
+      priceNode: heroPriceNode(p.priceRange.minVariantPrice, p.compareAtPriceRange?.minVariantPrice?.amount),
       cta: t('storeHeroNewCta'),
       ctaClass: 'btn--outline' as const,
       addToCart: p.selectedOrFirstAvailableVariant?.availableForSale
@@ -307,13 +319,7 @@ export default function Homepage() {
       title: bestselling.title,
       description: bestselling.description,
       brandLogo: findBrandLogoByVendor(bestselling.vendor),
-      priceNode: (
-        <div className="storehero__price">
-          <span className="now">
-            <Money data={bestselling.priceRange.minVariantPrice} />
-          </span>
-        </div>
-      ),
+      priceNode: heroPriceNode(bestselling.priceRange.minVariantPrice, bestselling.compareAtPriceRange?.minVariantPrice?.amount),
       cta: t('storeHeroBestsellerCta'),
       ctaClass: 'btn--primary',
       addToCart: bestselling.selectedOrFirstAvailableVariant?.availableForSale

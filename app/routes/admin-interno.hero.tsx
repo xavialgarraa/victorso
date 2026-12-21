@@ -437,10 +437,10 @@ function SlideFields({
           Sigue siendo clicable — va al enlace o producto de arriba igual que cualquier slide.
         </p>
 
-        <label style={{marginTop: 10}}>Proporción</label>
+        <label style={{marginTop: 10}}>Ajuste de la foto</label>
         <select name="cardSize" value={cardSize} onChange={(e) => setCardSize(e.target.value as typeof cardSize)}>
-          <option value="banner">Banner (panorámico)</option>
-          <option value="caratula">Carátula (menos panorámico, para fotos de producto)</option>
+          <option value="banner">Banner — la foto ya está diseñada panorámica, rellena todo el ancho</option>
+          <option value="caratula">Carátula — foto de producto/tienda: se ve entera, con fondo difuminado alrededor</option>
         </select>
 
         {!hideOverlay && (
