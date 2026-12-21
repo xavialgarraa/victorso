@@ -170,28 +170,39 @@ export async function verifyIdToken(env: Env, idToken: string): Promise<Verified
   if (payload.iss !== `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`) return null;
   if (!payload.sub) return null;
 
-  const jwks = await getGoogleJwks();
-  const jwk = jwks.find((k) => k.kid === header.kid);
-  if (!jwk) return null;
+  // A partir de aquí todo depende de red (pedir las claves de Google) y de
+  // Web Crypto — un hipo puntual aquí es tan "normal" como un token
+  // caducado, no un error de programa, así que tampoco debe tirar la
+  // página abajo con un 500 (esto era justo lo que le seguía pasando a
+  // Víctor: a veces esta llamada fallaba y, al no estar dentro de ningún
+  // try/catch ni aquí ni en checkAdminSession, rompía todo admin-interno).
+  try {
+    const jwks = await getGoogleJwks();
+    const jwk = jwks.find((k) => k.kid === header.kid);
+    if (!jwk) return null;
 
-  const publicKey = await crypto.subtle.importKey(
-    'jwk',
-    {kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true},
-    {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'},
-    false,
-    ['verify'],
-  );
+    const publicKey = await crypto.subtle.importKey(
+      'jwk',
+      {kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true},
+      {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'},
+      false,
+      ['verify'],
+    );
 
-  const signedData = new TextEncoder().encode(`${headerPart}.${payloadPart}`);
-  const signature = base64UrlToUint8Array(signaturePart);
+    const signedData = new TextEncoder().encode(`${headerPart}.${payloadPart}`);
+    const signature = base64UrlToUint8Array(signaturePart);
 
-  const valid = await crypto.subtle.verify(
-    'RSASSA-PKCS1-v1_5',
-    publicKey,
-    signature as BufferSource,
-    signedData,
-  );
-  if (!valid) return null;
+    const valid = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      publicKey,
+      signature as BufferSource,
+      signedData,
+    );
+    if (!valid) return null;
 
-  return {uid: payload.sub, email: payload.email ?? ''};
+    return {uid: payload.sub, email: payload.email ?? ''};
+  } catch (error) {
+    console.error('[firebaseAuth] verifyIdToken falló al verificar la firma', error);
+    return null;
+  }
 }
