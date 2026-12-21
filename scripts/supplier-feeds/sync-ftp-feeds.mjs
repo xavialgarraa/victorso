@@ -479,9 +479,11 @@ async function fetchAlgamiberica() {
     throw new Error(`No se pudo abrir el login de Algam (status ${loginPage.status} en ${loginPageUrl}).`);
   }
   const loginHtml = await loginPage.text();
-  const formMatch =
-    loginHtml.match(/<form[^>]+id="kc-form-login"[^>]*action="([^"]+)"/i) ||
-    loginHtml.match(/<form[^>]+action="([^"]+)"[^>]*id="kc-form-login"/i);
+  // No se busca por un id concreto (p.ej. "kc-form-login", el de los temas
+  // por defecto de Keycloak) porque esta instalación usa un tema propio —
+  // comprobado a mano que la página de login solo tiene un <form>, así que
+  // basta con coger el primero que tenga un atributo "action".
+  const formMatch = loginHtml.match(/<form\b[^>]*\baction="([^"]*)"[^>]*>/i);
   if (!formMatch) {
     throw new Error('No se encontró el formulario de login de Algam (puede que hayan cambiado la página).');
   }
