@@ -65,35 +65,46 @@ type SessionCheckResult =
  * (usando el refreshToken). No la llames directamente desde una ruta —
  * usa requireAdminUser, que ya gestiona la redirección a login. */
 async function checkAdminSession(request: Request, env: Env): Promise<SessionCheckResult> {
-  const storage = getStorage(env);
-  const session = await storage.getSession(request.headers.get('Cookie'));
-  const idToken = session.get('idToken') as string | undefined;
-  const refreshToken = session.get('refreshToken') as string | undefined;
-  const expiresAt = session.get('expiresAt') as number | undefined;
-
-  if (!idToken || !refreshToken || !expiresAt) return {ok: false};
-
-  // Margen de 60s de seguridad antes de la caducidad real.
-  if (Date.now() < expiresAt - 60_000) {
-    const user = await verifyIdToken(env, idToken);
-    if (!user || !isAllowedAdminEmail(env, user.email)) return {ok: false};
-    return {ok: true, user};
-  }
-
-  // El idToken ha caducado (dura 1h): pedimos uno nuevo con el refreshToken,
-  // que dura mucho más. Si esto también falla, hay que volver a hacer login.
+  // Todo lo de aquí dentro es "¿hay sesión válida o no?" — ni un cookie
+  // corrupto (p. ej. de antes de rotar ADMIN_SESSION_SECRET), ni un hipo
+  // de red puntual al pedir las claves de Google, es motivo para tirar
+  // abajo la página entera con un 500: en ambos casos lo correcto es
+  // tratarlo como "no hay sesión" y mandar a login, igual que ya se hace
+  // con verifyIdToken/refreshIdToken más abajo.
   try {
-    const refreshed = await refreshIdToken(env, refreshToken);
-    const user = await verifyIdToken(env, refreshed.idToken);
-    if (!user || !isAllowedAdminEmail(env, user.email)) return {ok: false};
+    const storage = getStorage(env);
+    const session = await storage.getSession(request.headers.get('Cookie'));
+    const idToken = session.get('idToken') as string | undefined;
+    const refreshToken = session.get('refreshToken') as string | undefined;
+    const expiresAt = session.get('expiresAt') as number | undefined;
 
-    session.set('idToken', refreshed.idToken);
-    session.set('refreshToken', refreshed.refreshToken);
-    session.set('expiresAt', Date.now() + refreshed.expiresInSeconds * 1000);
-    const setCookie = await storage.commitSession(session);
+    if (!idToken || !refreshToken || !expiresAt) return {ok: false};
 
-    return {ok: true, user, setCookie};
-  } catch {
+    // Margen de 60s de seguridad antes de la caducidad real.
+    if (Date.now() < expiresAt - 60_000) {
+      const user = await verifyIdToken(env, idToken);
+      if (!user || !isAllowedAdminEmail(env, user.email)) return {ok: false};
+      return {ok: true, user};
+    }
+
+    // El idToken ha caducado (dura 1h): pedimos uno nuevo con el refreshToken,
+    // que dura mucho más. Si esto también falla, hay que volver a hacer login.
+    try {
+      const refreshed = await refreshIdToken(env, refreshToken);
+      const user = await verifyIdToken(env, refreshed.idToken);
+      if (!user || !isAllowedAdminEmail(env, user.email)) return {ok: false};
+
+      session.set('idToken', refreshed.idToken);
+      session.set('refreshToken', refreshed.refreshToken);
+      session.set('expiresAt', Date.now() + refreshed.expiresInSeconds * 1000);
+      const setCookie = await storage.commitSession(session);
+
+      return {ok: true, user, setCookie};
+    } catch {
+      return {ok: false};
+    }
+  } catch (error) {
+    console.error('[adminSession] checkAdminSession falló inesperadamente', error);
     return {ok: false};
   }
 }
