@@ -50,9 +50,12 @@ export default async function handleRequest(
     ],
     connectSrc: [
       "'self'",
-      // Los modelos 3D (ver ProductGallery.tsx) se descargan con fetch()
-      // desde los Files de Shopify, no con una etiqueta <img>/<script> normal.
+      // Los modelos 3D (ver ProductGallery.tsx) se descargan con fetch(),
+      // no con una etiqueta <img>/<script> normal — y el archivo .glb vive
+      // en el dominio myshopify.com de la tienda (cdn/shop/3d/...), no en
+      // cdn.shopify.com como las imágenes normales.
       'https://cdn.shopify.com',
+      `https://${context.env.PUBLIC_STORE_DOMAIN}`,
       'https://www.tiktok.com',
       'https://www.instagram.com',
       'https://www.googletagmanager.com',
