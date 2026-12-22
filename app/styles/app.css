@@ -1020,6 +1020,7 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 .badge--offer { background: var(--red); }
 .badge--outlet { background: var(--text); color: var(--bg); }
 .badge--lowstock { background: #e8a000; }
+.badge--sizes { background: var(--text-muted); }
 .pcard__body { padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .pcard__vendor { font-size: .7rem; color: var(--text-soft); text-transform: uppercase; letter-spacing: .4px; font-weight: 700; }
 .pcard__title { font-size: .88rem; font-weight: 600; line-height: 1.3; min-height: 2.3em; color: var(--text); overflow-wrap: anywhere; }

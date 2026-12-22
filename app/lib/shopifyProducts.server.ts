@@ -1,5 +1,6 @@
 import {adminQuery} from '~/lib/shopifyAdmin.server';
 import {getDoc, setDoc} from '~/lib/firestore.server';
+import {COVER_PRODUCT_TAG} from '~/lib/combinedListingsShared';
 
 export type CatalogVariant = {
   productId: string;
@@ -314,7 +315,7 @@ export async function createCoverProduct(env: Env, title: string, vendor: string
         userErrors { field message }
       }
     }`,
-    {input: {title, vendor, status: 'ACTIVE'}},
+    {input: {title, vendor, status: 'ACTIVE', tags: [COVER_PRODUCT_TAG]}},
   );
   const userErrors = created.productCreate.userErrors;
   if (userErrors.length > 0 || !created.productCreate.product) {

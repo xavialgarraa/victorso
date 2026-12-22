@@ -41,7 +41,7 @@ export type ProductCardPriceFragment = Pick<
 
 export type ProductCardFragment = Pick<
   StorefrontAPI.Product,
-  'id' | 'handle' | 'title' | 'vendor' | 'description'
+  'id' | 'handle' | 'title' | 'vendor' | 'tags' | 'description'
 > & {
   featuredImage?: StorefrontAPI.Maybe<
     Pick<StorefrontAPI.Image, 'id' | 'altText' | 'url' | 'width' | 'height'>
@@ -582,7 +582,7 @@ export type HomeProductsQuery = {
     nodes: Array<
       Pick<
         StorefrontAPI.Product,
-        'id' | 'handle' | 'title' | 'vendor' | 'description'
+        'id' | 'handle' | 'title' | 'vendor' | 'tags' | 'description'
       > & {
         featuredImage?: StorefrontAPI.Maybe<
           Pick<
@@ -618,7 +618,7 @@ export type HomeProductsQuery = {
     nodes: Array<
       Pick<
         StorefrontAPI.Product,
-        'id' | 'handle' | 'title' | 'vendor' | 'description'
+        'id' | 'handle' | 'title' | 'vendor' | 'tags' | 'description'
       > & {
         featuredImage?: StorefrontAPI.Maybe<
           Pick<
@@ -697,7 +697,7 @@ export type HomeCollectionsQuery = {
           nodes: Array<
             Pick<
               StorefrontAPI.Product,
-              'id' | 'handle' | 'title' | 'vendor' | 'description'
+              'id' | 'handle' | 'title' | 'vendor' | 'tags' | 'description'
             > & {
               featuredImage?: StorefrontAPI.Maybe<
                 Pick<
@@ -1172,7 +1172,13 @@ export type CollectionQuery = {
         nodes: Array<
           Pick<
             StorefrontAPI.Product,
-            'createdAt' | 'id' | 'handle' | 'title' | 'vendor' | 'description'
+            | 'createdAt'
+            | 'id'
+            | 'handle'
+            | 'title'
+            | 'vendor'
+            | 'tags'
+            | 'description'
           > & {
             featuredImage?: StorefrontAPI.Maybe<
               Pick<
@@ -1282,7 +1288,13 @@ export type ProductsByCollectionQuery = {
       nodes: Array<
         Pick<
           StorefrontAPI.Product,
-          'createdAt' | 'id' | 'handle' | 'title' | 'vendor' | 'description'
+          | 'createdAt'
+          | 'id'
+          | 'handle'
+          | 'title'
+          | 'vendor'
+          | 'tags'
+          | 'description'
         > & {
           featuredImage?: StorefrontAPI.Maybe<
             Pick<
@@ -1398,7 +1410,7 @@ export type AllProductsQuery = {
     nodes: Array<
       Pick<
         StorefrontAPI.Product,
-        'id' | 'handle' | 'title' | 'vendor' | 'description'
+        'id' | 'handle' | 'title' | 'vendor' | 'tags' | 'description'
       > & {
         featuredImage?: StorefrontAPI.Maybe<
           Pick<
@@ -2047,7 +2059,7 @@ export type RelatedProductsQuery = {
     Array<
       Pick<
         StorefrontAPI.Product,
-        'id' | 'handle' | 'title' | 'vendor' | 'description'
+        'id' | 'handle' | 'title' | 'vendor' | 'tags' | 'description'
       > & {
         featuredImage?: StorefrontAPI.Maybe<
           Pick<
@@ -2109,7 +2121,13 @@ export type AboutBlogPreviewQuery = {
 
 export type SearchProductFragment = {__typename: 'Product'} & Pick<
   StorefrontAPI.Product,
-  'trackingParameters' | 'id' | 'handle' | 'title' | 'vendor' | 'description'
+  | 'trackingParameters'
+  | 'id'
+  | 'handle'
+  | 'title'
+  | 'vendor'
+  | 'tags'
+  | 'description'
 > & {
     featuredImage?: StorefrontAPI.Maybe<
       Pick<StorefrontAPI.Image, 'id' | 'altText' | 'url' | 'width' | 'height'>
@@ -2186,6 +2204,7 @@ export type RegularSearchQuery = {
         | 'handle'
         | 'title'
         | 'vendor'
+        | 'tags'
         | 'description'
       > & {
           featuredImage?: StorefrontAPI.Maybe<
@@ -2362,7 +2381,7 @@ interface GeneratedQueryTypes {
     return: HomeHeroLinkedProductsQuery;
     variables: HomeHeroLinkedProductsQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query HomeProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 16, sortKey: BEST_SELLING) {\n      nodes {\n        ...ProductCard\n      }\n    }\n    newest: products(first: 8, sortKey: CREATED_AT, reverse: true) {\n      nodes {\n        ...ProductCard\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query HomeProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 16, sortKey: BEST_SELLING) {\n      nodes {\n        ...ProductCard\n      }\n    }\n    newest: products(first: 8, sortKey: CREATED_AT, reverse: true) {\n      nodes {\n        ...ProductCard\n      }\n    }\n  }\n': {
     return: HomeProductsQuery;
     variables: HomeProductsQueryVariables;
   };
@@ -2370,7 +2389,7 @@ interface GeneratedQueryTypes {
     return: CategoriesMenuHomeQuery;
     variables: CategoriesMenuHomeQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query HomeCollections($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    collections(first: 250, sortKey: TITLE) {\n      nodes {\n        id\n        handle\n        title\n        products(first: 3) {\n          nodes {\n            ...ProductCard\n          }\n        }\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query HomeCollections($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    collections(first: 250, sortKey: TITLE) {\n      nodes {\n        id\n        handle\n        title\n        products(first: 3) {\n          nodes {\n            ...ProductCard\n          }\n        }\n      }\n    }\n  }\n': {
     return: HomeCollectionsQuery;
     variables: HomeCollectionsQueryVariables;
   };
@@ -2434,7 +2453,7 @@ interface GeneratedQueryTypes {
     return: BrandProductsQuery;
     variables: BrandProductsQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query Collection(\n    $handle: String!\n    $country: CountryCode\n    $language: LanguageCode\n    $first: Int\n    $last: Int\n    $startCursor: String\n    $endCursor: String\n    $filters: [ProductFilter!]\n    $sortKey: ProductCollectionSortKeys\n    $reverse: Boolean\n  ) @inContext(country: $country, language: $language) {\n    collection(handle: $handle) {\n      id\n      handle\n      title\n      description\n      image {\n        url\n      }\n      products(\n        first: $first,\n        last: $last,\n        before: $startCursor,\n        after: $endCursor,\n        filters: $filters,\n        sortKey: $sortKey,\n        reverse: $reverse\n      ) {\n        filters {\n          id\n          label\n          type\n          values {\n            id\n            label\n            count\n            input\n          }\n        }\n        nodes {\n          ...ProductCard\n          createdAt\n        }\n        pageInfo {\n          hasPreviousPage\n          hasNextPage\n          endCursor\n          startCursor\n        }\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query Collection(\n    $handle: String!\n    $country: CountryCode\n    $language: LanguageCode\n    $first: Int\n    $last: Int\n    $startCursor: String\n    $endCursor: String\n    $filters: [ProductFilter!]\n    $sortKey: ProductCollectionSortKeys\n    $reverse: Boolean\n  ) @inContext(country: $country, language: $language) {\n    collection(handle: $handle) {\n      id\n      handle\n      title\n      description\n      image {\n        url\n      }\n      products(\n        first: $first,\n        last: $last,\n        before: $startCursor,\n        after: $endCursor,\n        filters: $filters,\n        sortKey: $sortKey,\n        reverse: $reverse\n      ) {\n        filters {\n          id\n          label\n          type\n          values {\n            id\n            label\n            count\n            input\n          }\n        }\n        nodes {\n          ...ProductCard\n          createdAt\n        }\n        pageInfo {\n          hasPreviousPage\n          hasNextPage\n          endCursor\n          startCursor\n        }\n      }\n    }\n  }\n': {
     return: CollectionQuery;
     variables: CollectionQueryVariables;
   };
@@ -2446,7 +2465,7 @@ interface GeneratedQueryTypes {
     return: CategoriesMenuQuery;
     variables: CategoriesMenuQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query ProductsByCollection(\n    $handle: String!\n    $first: Int!\n    $filters: [ProductFilter!]\n    $country: CountryCode\n    $language: LanguageCode\n  ) @inContext(country: $country, language: $language) {\n    collection(handle: $handle) {\n      products(first: $first, filters: $filters) {\n        filters {\n          id\n          label\n          type\n          values {\n            id\n            label\n            count\n            input\n          }\n        }\n        nodes {\n          ...ProductCard\n          createdAt\n        }\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query ProductsByCollection(\n    $handle: String!\n    $first: Int!\n    $filters: [ProductFilter!]\n    $country: CountryCode\n    $language: LanguageCode\n  ) @inContext(country: $country, language: $language) {\n    collection(handle: $handle) {\n      products(first: $first, filters: $filters) {\n        filters {\n          id\n          label\n          type\n          values {\n            id\n            label\n            count\n            input\n          }\n        }\n        nodes {\n          ...ProductCard\n          createdAt\n        }\n      }\n    }\n  }\n': {
     return: ProductsByCollectionQuery;
     variables: ProductsByCollectionQueryVariables;
   };
@@ -2458,7 +2477,7 @@ interface GeneratedQueryTypes {
     return: AllCollectionsQuery;
     variables: AllCollectionsQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query AllProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 250) {\n      nodes {\n        ...ProductCard\n      }\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query AllProducts($country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    products(first: 250) {\n      nodes {\n        ...ProductCard\n      }\n    }\n  }\n': {
     return: AllProductsQuery;
     variables: AllProductsQueryVariables;
   };
@@ -2490,7 +2509,7 @@ interface GeneratedQueryTypes {
     return: CombinedSiblingsQuery;
     variables: CombinedSiblingsQueryVariables;
   };
-  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query RelatedProducts($productId: ID!, $country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    productRecommendations(productId: $productId) {\n      ...ProductCard\n    }\n  }\n': {
+  '#graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  query RelatedProducts($productId: ID!, $country: CountryCode, $language: LanguageCode)\n    @inContext(country: $country, language: $language) {\n    productRecommendations(productId: $productId) {\n      ...ProductCard\n    }\n  }\n': {
     return: RelatedProductsQuery;
     variables: RelatedProductsQueryVariables;
   };
@@ -2498,7 +2517,7 @@ interface GeneratedQueryTypes {
     return: AboutBlogPreviewQuery;
     variables: AboutBlogPreviewQueryVariables;
   };
-  '#graphql\n  query RegularSearch(\n    $country: CountryCode\n    $endCursor: String\n    $first: Int\n    $language: LanguageCode\n    $last: Int\n    $term: String!\n    $startCursor: String\n  ) @inContext(country: $country, language: $language) {\n    articles: search(\n      query: $term,\n      types: [ARTICLE],\n      first: $first,\n    ) {\n      nodes {\n        ...on Article {\n          ...SearchArticle\n        }\n      }\n    }\n    pages: search(\n      query: $term,\n      types: [PAGE],\n      first: $first,\n    ) {\n      nodes {\n        ...on Page {\n          ...SearchPage\n        }\n      }\n    }\n    products: search(\n      after: $endCursor,\n      before: $startCursor,\n      first: $first,\n      last: $last,\n      query: $term,\n      sortKey: RELEVANCE,\n      types: [PRODUCT],\n      unavailableProducts: HIDE,\n    ) {\n      nodes {\n        ...on Product {\n          ...SearchProduct\n        }\n      }\n      pageInfo {\n        ...PageInfoFragment\n      }\n    }\n  }\n  #graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  fragment SearchProduct on Product {\n    __typename\n    trackingParameters\n    ...ProductCard\n  }\n\n  #graphql\n  fragment SearchPage on Page {\n     __typename\n     handle\n    id\n    title\n    trackingParameters\n  }\n\n  #graphql\n  fragment SearchArticle on Article {\n    __typename\n    handle\n    id\n    title\n    trackingParameters\n  }\n\n  #graphql\n  fragment PageInfoFragment on PageInfo {\n    hasNextPage\n    hasPreviousPage\n    startCursor\n    endCursor\n  }\n\n': {
+  '#graphql\n  query RegularSearch(\n    $country: CountryCode\n    $endCursor: String\n    $first: Int\n    $language: LanguageCode\n    $last: Int\n    $term: String!\n    $startCursor: String\n  ) @inContext(country: $country, language: $language) {\n    articles: search(\n      query: $term,\n      types: [ARTICLE],\n      first: $first,\n    ) {\n      nodes {\n        ...on Article {\n          ...SearchArticle\n        }\n      }\n    }\n    pages: search(\n      query: $term,\n      types: [PAGE],\n      first: $first,\n    ) {\n      nodes {\n        ...on Page {\n          ...SearchPage\n        }\n      }\n    }\n    products: search(\n      after: $endCursor,\n      before: $startCursor,\n      first: $first,\n      last: $last,\n      query: $term,\n      sortKey: RELEVANCE,\n      types: [PRODUCT],\n      unavailableProducts: HIDE,\n    ) {\n      nodes {\n        ...on Product {\n          ...SearchProduct\n        }\n      }\n      pageInfo {\n        ...PageInfoFragment\n      }\n    }\n  }\n  #graphql\n  #graphql\n  fragment ProductCardPrice on MoneyV2 {\n    amount\n    currencyCode\n  }\n  fragment ProductCard on Product {\n    id\n    handle\n    title\n    vendor\n    tags\n    # 220 en vez de 110: más margen para que truncateToSentence (ver\n    # ProductCard.tsx) pueda acabar en un punto de verdad al mostrarlo\n    # en la vista de lista, en vez de cortar a 110 y arriesgarse a que\n    # ni siquiera quepa una frase completa.\n    description(truncateAt: 220)\n    featuredImage {\n      id\n      altText\n      url\n      width\n      height\n    }\n    priceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    compareAtPriceRange {\n      minVariantPrice {\n        ...ProductCardPrice\n      }\n    }\n    selectedOrFirstAvailableVariant(ignoreUnknownOptions: true, selectedOptions: []) {\n      id\n      availableForSale\n      quantityAvailable\n    }\n    reviewsMetafield: metafield(namespace: "reviews", key: "reviews") {\n      value\n    }\n  }\n\n  fragment SearchProduct on Product {\n    __typename\n    trackingParameters\n    ...ProductCard\n  }\n\n  #graphql\n  fragment SearchPage on Page {\n     __typename\n     handle\n    id\n    title\n    trackingParameters\n  }\n\n  #graphql\n  fragment SearchArticle on Article {\n    __typename\n    handle\n    id\n    title\n    trackingParameters\n  }\n\n  #graphql\n  fragment PageInfoFragment on PageInfo {\n    hasNextPage\n    hasPreviousPage\n    startCursor\n    endCursor\n  }\n\n': {
     return: RegularSearchQuery;
     variables: RegularSearchQueryVariables;
   };
