@@ -225,8 +225,24 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.productId}>
-                      <td>{item.order}</td>
-                      <td><strong>{item.value}</strong></td>
+                      <td colSpan={2}>
+                        {/* Mismo intent que al añadirlo (add-item): al llevar el mismo
+                            productId, sobreescribe ese elemento del grupo en vez de
+                            duplicarlo — así editar es solo "añadirlo otra vez" con
+                            otro valor/orden. */}
+                        <Form method="post" style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                          <input type="hidden" name="intent" value="add-item" />
+                          <input type="hidden" name="groupId" value={group.id} />
+                          <input type="hidden" name="productId" value={item.productId} />
+                          <input type="hidden" name="handle" value={item.handle} />
+                          <input type="hidden" name="title" value={item.title} />
+                          <input type="number" name="order" defaultValue={item.order} style={{width: 60}} />
+                          <input type="text" name="value" defaultValue={item.value} style={{width: 90}} />
+                          <button type="submit" className="admin-btn admin-btn--outline" disabled={isBusy}>
+                            Guardar
+                          </button>
+                        </Form>
+                      </td>
                       <td>{item.title}</td>
                       <td>
                         <Form method="post" style={{display: 'inline'}}>

@@ -1406,6 +1406,12 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 .pdp__thumbs button:hover { border-color: var(--border-strong); }
 .pdp__thumbs button.active { border-color: var(--red); box-shadow: 0 0 0 3px rgba(227,6,19,.15); }
 .pdp__thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.pdp__thumbs button { position: relative; }
+.pdp__thumb-placeholder { display: block; width: 100%; height: 100%; background: var(--img-bg); }
+.pdp__thumb-badge { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); color: #fff; pointer-events: none; }
+.pdp__thumb-badge .icon svg { width: 20px; height: 20px; }
+
+.pdp__gallery-video, .pdp__gallery-embed, model-viewer { width: 100%; height: 100%; display: block; border: none; background: var(--img-bg); }
 
 .pdp__vendor { color: var(--red); font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .5px; }
 .pdp__title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 0 10px; }

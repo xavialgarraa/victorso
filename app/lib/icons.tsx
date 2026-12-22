@@ -56,6 +56,8 @@ export const ICONS = {
   wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1-5.1 5.1L4 17l3 3 5.6-5.6a4 4 0 0 1 5.1-5.1l-2.6 2.6-2-2z"></path></svg>',
   newspaper: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h12A2.5 2.5 0 0 1 18.5 7v11A1.5 1.5 0 0 0 20 19.5 1.5 1.5 0 0 0 21.5 18V9"></path><path d="M4 4.5A2.5 2.5 0 0 0 1.5 7v9A3.5 3.5 0 0 0 5 19.5h15"></path><path d="M6.5 8h7M6.5 11.5h7M6.5 15h4"></path></svg>',
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.7-9.8-9.1A5.3 5.3 0 0 1 12 6.3a5.3 5.3 0 0 1 9.8 5.1c-2.3 4.4-9.8 9.1-9.8 9.1z"></path></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M10 8.3l6 3.7-6 3.7z" fill="currentColor" stroke="none"></path></svg>',
+  cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4z"></path><path d="M3.5 7.4L12 12.3l8.5-4.9M12 12.3v9.2"></path></svg>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

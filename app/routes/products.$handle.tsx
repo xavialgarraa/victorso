@@ -292,7 +292,7 @@ export default function Product() {
         / {title}
       </div>
       <div className="pdp">
-        <ProductGallery images={images} selectedVariantImage={selectedVariant?.image} />
+        <ProductGallery media={product.media.nodes} selectedVariantImage={selectedVariant?.image} />
 
         <div className="pdp__info">
           {vendor && <div className="pdp__vendor">{vendor}</div>}
@@ -456,7 +456,58 @@ const PRODUCT_VARIANT_FRAGMENT = `#graphql
   }
 ` as const;
 
+// Todo lo que Shopify admite subir a un producto (imágenes, vídeos propios,
+// vídeos embebidos de YouTube/Vimeo y modelos 3D) comparte el mismo campo
+// "media" en la Storefront API — un producto normal solo trae MediaImage,
+// esto no cambia nada para esos, simplemente deja de ignorar el resto.
+const PRODUCT_MEDIA_FRAGMENT = `#graphql
+  fragment ProductMedia on Media {
+    __typename
+    alt
+    mediaContentType
+    previewImage {
+      id
+      url
+      altText
+      width
+      height
+    }
+    ... on MediaImage {
+      id
+      image {
+        id
+        url
+        altText
+        width
+        height
+      }
+    }
+    ... on Video {
+      id
+      sources {
+        url
+        mimeType
+        format
+      }
+    }
+    ... on ExternalVideo {
+      id
+      embedUrl
+      host
+    }
+    ... on Model3d {
+      id
+      sources {
+        url
+        mimeType
+        format
+      }
+    }
+  }
+` as const;
+
 const PRODUCT_FRAGMENT = `#graphql
+  ${PRODUCT_MEDIA_FRAGMENT}
   fragment Product on Product {
     id
     title
@@ -483,6 +534,15 @@ const PRODUCT_FRAGMENT = `#graphql
         altText
         width
         height
+      }
+    }
+    # Galería completa (imágenes, vídeos subidos, vídeos de YouTube/Vimeo
+    # y modelos 3D) — "images" de arriba solo trae fotos, así que la
+    # galería (ProductGallery) usa este campo en su lugar. Se deja
+    # "images" tal cual porque lo siguen usando el meta/JSON-LD de arriba.
+    media(first: 10) {
+      nodes {
+        ...ProductMedia
       }
     }
     options {
