@@ -81,6 +81,11 @@ export default async function handleRequest(
     imgSrc: [
       "'self'",
       'data:',
+      // Los modelos 3D (ver ProductGallery.tsx) traen sus texturas incrustadas
+      // en el propio .glb — THREE.GLTFLoader las extrae y las carga como
+      // blob: (imagen en memoria, nunca una URL real), por eso salían sin
+      // textura (blanco liso) en vez del color real del producto.
+      'blob:',
       'https://cdn.shopify.com',
       'https://www.victorso.com',
       'https://*.tiktokcdn.com',
