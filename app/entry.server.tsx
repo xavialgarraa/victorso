@@ -55,7 +55,11 @@ export default async function handleRequest(
       // en el dominio myshopify.com de la tienda (cdn/shop/3d/...), no en
       // cdn.shopify.com como las imágenes normales.
       'https://cdn.shopify.com',
-      `https://${context.env.PUBLIC_STORE_DOMAIN}`,
+      // Comodín en vez de solo PUBLIC_STORE_DOMAIN porque esta tienda sirve
+      // el .glb desde "victor-so-professional.myshopify.com", un subdominio
+      // myshopify.com distinto al de esa variable (jubitw-ax.myshopify.com,
+      // el de origen antes de renombrar la tienda).
+      'https://*.myshopify.com',
       'https://www.tiktok.com',
       'https://www.instagram.com',
       'https://www.googletagmanager.com',
