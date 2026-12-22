@@ -34,6 +34,11 @@ export default async function handleRequest(
       'https://www.tiktok.com',
       'https://www.instagram.com',
       'https://www.googletagmanager.com',
+      // <model-viewer> (modelos 3D, ver ProductGallery.tsx) descomprime la
+      // geometría/texturas con WebAssembly — sin esto el navegador rechaza
+      // compilarlo. Es más estrecho que 'unsafe-eval': solo permite
+      // WebAssembly.instantiate, no eval()/new Function() de JS normal.
+      "'wasm-unsafe-eval'",
     ],
     frameSrc: [
       "'self'",
@@ -44,6 +49,10 @@ export default async function handleRequest(
       'https://www.youtube-nocookie.com',
     ],
     connectSrc: [
+      "'self'",
+      // Los modelos 3D (ver ProductGallery.tsx) se descargan con fetch()
+      // desde los Files de Shopify, no con una etiqueta <img>/<script> normal.
+      'https://cdn.shopify.com',
       'https://www.tiktok.com',
       'https://www.instagram.com',
       'https://www.googletagmanager.com',
