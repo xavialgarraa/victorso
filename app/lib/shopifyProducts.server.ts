@@ -184,6 +184,103 @@ export async function getPrimaryLocationId(env: Env): Promise<string> {
   return location.id;
 }
 
+/** IDs de todas las colecciones (manuales o automáticas) a las que
+ * pertenece un producto ahora mismo — para poder quitarlo de todas (y
+ * recordar de cuáles, para devolverlo luego) cuando pasa a ser una
+ * "variante" oculta de un listado combinado (ver combinedListings.server.ts). */
+export async function getProductCollectionIds(env: Env, productId: string): Promise<string[]> {
+  const result = await adminQuery<{product: {collections: {nodes: Array<{id: string}>}} | null}>(
+    env,
+    `query ProductCollections($id: ID!) {
+      product(id: $id) { collections(first: 50) { nodes { id } } }
+    }`,
+    {id: productId},
+  );
+  return result.product?.collections.nodes.map((c) => c.id) ?? [];
+}
+
+/** Quita un producto de las colecciones dadas — la Admin API no tiene una
+ * mutación "quita este producto de todas sus colecciones", hay que ir
+ * colección a colección. Los errores de colecciones sueltas no frenan el
+ * resto (p.ej. una colección automática puede rechazar el intento). */
+export async function removeProductFromCollections(
+  env: Env,
+  productId: string,
+  collectionIds: string[],
+): Promise<void> {
+  for (const collectionId of collectionIds) {
+    try {
+      await adminQuery(
+        env,
+        `mutation($id: ID!, $productIds: [ID!]!) {
+          collectionRemoveProducts(id: $id, productIds: $productIds) { job { id } }
+        }`,
+        {id: collectionId, productIds: [productId]},
+      );
+    } catch (error) {
+      console.error('[removeProductFromCollections]', collectionId, productId, error);
+    }
+  }
+}
+
+/** Lo contrario de removeProductFromCollections — para cuando un producto
+ * deja de ser una "variante oculta" de un listado combinado (se quita del
+ * grupo) y hay que devolverlo a donde estaba. */
+export async function addProductToCollections(env: Env, productId: string, collectionIds: string[]): Promise<void> {
+  for (const collectionId of collectionIds) {
+    try {
+      await adminQuery(
+        env,
+        `mutation($id: ID!, $productIds: [ID!]!) {
+          collectionAddProducts(id: $id, productIds: $productIds) { job { id } }
+        }`,
+        {id: collectionId, productIds: [productId]},
+      );
+    } catch (error) {
+      console.error('[addProductToCollections]', collectionId, productId, error);
+    }
+  }
+}
+
+/** Copia las fotos de un producto a otro — se usa para que la "portada" de
+ * un listado combinado (ver combinedListings.server.ts) enseñe las fotos
+ * del primer producto real del grupo, aunque sea un producto aparte sin
+ * ninguna foto propia. Borra las fotos que la portada tuviera antes (si
+ * las hubiera) para no ir acumulando duplicados cada vez que se sincroniza. */
+export async function syncProductImagesFrom(env: Env, targetProductId: string, sourceProductId: string): Promise<void> {
+  const source = await adminQuery<{product: {images: {nodes: Array<{url: string}>}} | null}>(
+    env,
+    `query($id: ID!) { product(id: $id) { images(first: 10) { nodes { url } } } }`,
+    {id: sourceProductId},
+  );
+  const urls = source.product?.images.nodes.map((n) => n.url) ?? [];
+  if (urls.length === 0) return;
+
+  const existing = await adminQuery<{product: {media: {nodes: Array<{id: string}>}} | null}>(
+    env,
+    `query($id: ID!) { product(id: $id) { media(first: 20) { nodes { id } } } }`,
+    {id: targetProductId},
+  );
+  const existingIds = existing.product?.media.nodes.map((n) => n.id) ?? [];
+  if (existingIds.length > 0) {
+    await adminQuery(
+      env,
+      `mutation($productId: ID!, $mediaIds: [ID!]!) {
+        productDeleteMedia(productId: $productId, mediaIds: $mediaIds) { deletedMediaIds }
+      }`,
+      {productId: targetProductId, mediaIds: existingIds},
+    ).catch((error) => console.error('[syncProductImagesFrom] delete old media', targetProductId, error));
+  }
+
+  await adminQuery(
+    env,
+    `mutation($productId: ID!, $media: [CreateMediaInput!]!) {
+      productCreateMedia(productId: $productId, media: $media) { mediaUserErrors { message } }
+    }`,
+    {productId: targetProductId, media: urls.map((url) => ({originalSource: url, mediaContentType: 'IMAGE'}))},
+  );
+}
+
 /** Pasa productos a borrador (p.ej. porque un proveedor los ha
  * descatalogado de su feed) — uno a uno, la Admin API no tiene una
  * mutación de productUpdate en lote. */

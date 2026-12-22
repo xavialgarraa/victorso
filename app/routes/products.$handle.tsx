@@ -23,7 +23,7 @@ import {useI18n} from '~/lib/i18n';
 import {getReviews} from '~/lib/productReviews.server';
 import {ProductReviews, ReviewsRatingLine} from '~/components/ProductReviews';
 import {jsonLdHtml} from '~/lib/jsonLd';
-import {getCombinedListingForProduct} from '~/lib/combinedListings.server';
+import {getCombinedListingForProduct, getCombinedListingForCover} from '~/lib/combinedListings.server';
 
 export const meta: Route.MetaFunction = ({data}) => {
   const product = data?.product;
@@ -87,6 +87,20 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
   }
 
   redirectIfHandleIsLocalized(request, {handle, data: product});
+
+  // Si este producto es la "portada" de un listado combinado (ver
+  // ~/lib/combinedListings.server.ts), su ficha nunca se enseña de
+  // verdad — salta sola a la del primer producto real del grupo por
+  // orden. La portada existe solo para quedarse visible en su categoría
+  // representando a todo el grupo (fotos copiadas del primero, ver
+  // admin-interno/combinados.tsx).
+  const cover = await getCombinedListingForCover(context.env, product.id).catch(() => null);
+  if (cover) {
+    const first = [...cover.data.items].sort((a, b) => a.order - b.order)[0];
+    if (first && first.handle !== handle) {
+      throw redirect(`/products/${first.handle}`);
+    }
+  }
 
   // A qué categoría/subcategoría pertenece (para el breadcrumb) — un
   // producto puede estar en varias colecciones (por ejemplo también en

@@ -10,6 +10,12 @@ import {
   type CombinedListingItem,
 } from '~/lib/combinedListings.server';
 import {getDoc, setDoc, deleteDoc} from '~/lib/firestore.server';
+import {
+  getProductCollectionIds,
+  removeProductFromCollections,
+  addProductToCollections,
+  syncProductImagesFrom,
+} from '~/lib/shopifyProducts.server';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Listados combinados — Panel interno'}];
@@ -33,6 +39,11 @@ type ActionResult =
   | {intent: 'add-item'; ok: false; error: string}
   | {intent: 'save-items'; ok: true}
   | {intent: 'save-items'; ok: false; error: string}
+  | {intent: 'set-cover'; ok: true}
+  | {intent: 'set-cover'; ok: false; error: string}
+  | {intent: 'remove-cover'; ok: true}
+  | {intent: 'sync-cover-image'; ok: true}
+  | {intent: 'sync-cover-image'; ok: false; error: string}
   | {intent: 'delete-group'; ok: true}
   | {intent: 'delete-group'; ok: false; error: string};
 
@@ -117,7 +128,22 @@ export async function action({request, context}: Route.ActionArgs) {
       return data<ActionResult>({intent: 'add-item', ok: false, error: 'No se encontró el grupo.'}, {headers});
     }
     const items: CombinedListingItem[] = (group.items ?? []).filter((i) => i.productId !== productId);
-    items.push({productId, handle, title, value, order: Number.isFinite(order) ? order : 0});
+    const newItem: CombinedListingItem = {productId, handle, title, value, order: Number.isFinite(order) ? order : 0};
+
+    // Cada producto que se añade a un grupo deja de salir en su categoría
+    // de siempre — para eso está la "portada" (ver intent set-cover más
+    // abajo), que es la que se queda visible representando al grupo entero.
+    try {
+      const collectionIds = await getProductCollectionIds(context.env, productId);
+      if (collectionIds.length > 0) {
+        await removeProductFromCollections(context.env, productId, collectionIds);
+        newItem.hiddenFromCollectionIds = collectionIds;
+      }
+    } catch (error) {
+      console.error('[admin-interno/combinados] add-item hide', productId, error);
+    }
+
+    items.push(newItem);
     await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, {...group, items} satisfies CombinedListingGroup);
     return data<ActionResult>({intent: 'add-item', ok: true}, {headers});
   }
@@ -135,22 +161,89 @@ export async function action({request, context}: Route.ActionArgs) {
       return data<ActionResult>({intent: 'save-items', ok: false, error: 'No se encontró el grupo.'}, {headers});
     }
     const productIds = formData.getAll('productId').map(String);
-    const handles = formData.getAll('handle').map(String);
-    const titles = formData.getAll('title').map(String);
     const values = formData.getAll('value').map(String);
     const orders = formData.getAll('order').map(String);
-    const removeProductId = formData.get('removeProductId');
-    const items: CombinedListingItem[] = productIds
-      .map((productId, i) => ({
-        productId,
-        handle: handles[i] ?? '',
-        title: titles[i] ?? '',
-        value: (values[i] ?? '').trim(),
-        order: Number(orders[i]) || 0,
-      }))
-      .filter((item) => item.productId !== removeProductId);
+    const removeProductId = String(formData.get('removeProductId') || '');
+
+    const existingById = new Map((group.items ?? []).map((item) => [item.productId, item]));
+    const items: CombinedListingItem[] = [];
+    for (let i = 0; i < productIds.length; i++) {
+      const productId = productIds[i];
+      if (productId === removeProductId) continue;
+      const existing = existingById.get(productId);
+      if (!existing) continue;
+      items.push({...existing, value: (values[i] ?? '').trim(), order: Number(orders[i]) || 0});
+    }
+
+    if (removeProductId) {
+      // Si el que se quita del grupo estaba oculto de sus colecciones, se
+      // le devuelve el sitio de siempre — ya no es "una variante", es un
+      // producto normal otra vez.
+      const removed = existingById.get(removeProductId);
+      if (removed?.hiddenFromCollectionIds?.length) {
+        await addProductToCollections(context.env, removeProductId, removed.hiddenFromCollectionIds).catch((error) =>
+          console.error('[admin-interno/combinados] save-items restore', removeProductId, error),
+        );
+      }
+    }
+
     await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, {...group, items} satisfies CombinedListingGroup);
     return data<ActionResult>({intent: 'save-items', ok: true}, {headers});
+  }
+
+  if (intent === 'set-cover') {
+    // La "portada": un producto aparte (no tiene por qué ser ninguno de los
+    // del grupo) que se deja visible en su categoría representando el tipo
+    // de cable entero. Su propia ficha nunca se enseña de verdad — ver el
+    // redirect en products.$handle.tsx — así que sus fotos se copian aquí
+    // mismo del primer producto del grupo (por orden), para que la tarjeta
+    // en la categoría se vea bien.
+    const groupId = String(formData.get('groupId') || '');
+    const productId = String(formData.get('productId') || '');
+    const handle = String(formData.get('handle') || '');
+    const title = String(formData.get('title') || '');
+    const group = await getDoc<CombinedListingGroup>(context.env, COMBINED_LISTINGS_COLLECTION, groupId);
+    if (!group) {
+      return data<ActionResult>({intent: 'set-cover', ok: false, error: 'No se encontró el grupo.'}, {headers});
+    }
+    await setDoc(
+      context.env,
+      COMBINED_LISTINGS_COLLECTION,
+      groupId,
+      {...group, cover: {productId, handle, title}} satisfies CombinedListingGroup,
+    );
+    const first = [...(group.items ?? [])].sort((a, b) => a.order - b.order)[0];
+    if (first) {
+      await syncProductImagesFrom(context.env, productId, first.productId).catch((error) =>
+        console.error('[admin-interno/combinados] set-cover sync images', error),
+      );
+    }
+    return data<ActionResult>({intent: 'set-cover', ok: true}, {headers});
+  }
+
+  if (intent === 'sync-cover-image') {
+    const groupId = String(formData.get('groupId') || '');
+    const group = await getDoc<CombinedListingGroup>(context.env, COMBINED_LISTINGS_COLLECTION, groupId);
+    if (!group?.cover) {
+      return data<ActionResult>({intent: 'sync-cover-image', ok: false, error: 'Este grupo no tiene portada.'}, {headers});
+    }
+    const first = [...(group.items ?? [])].sort((a, b) => a.order - b.order)[0];
+    if (!first) {
+      return data<ActionResult>({intent: 'sync-cover-image', ok: false, error: 'El grupo no tiene productos todavía.'}, {headers});
+    }
+    await syncProductImagesFrom(context.env, group.cover.productId, first.productId);
+    return data<ActionResult>({intent: 'sync-cover-image', ok: true}, {headers});
+  }
+
+  if (intent === 'remove-cover') {
+    const groupId = String(formData.get('groupId') || '');
+    const group = await getDoc<CombinedListingGroup>(context.env, COMBINED_LISTINGS_COLLECTION, groupId);
+    if (!group) {
+      return data<ActionResult>({intent: 'remove-cover', ok: true}, {headers});
+    }
+    const {cover: _removed, ...rest} = group;
+    await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, rest as CombinedListingGroup);
+    return data<ActionResult>({intent: 'remove-cover', ok: true}, {headers});
   }
 
   if (intent === 'delete-group') {
@@ -170,6 +263,8 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
 
   const searchResult = actionData?.intent === 'search-products' ? actionData : null;
   const createError = actionData?.intent === 'create-group' && !actionData.ok ? actionData.error : null;
+  const coverError = actionData?.intent === 'set-cover' && !actionData.ok ? actionData.error : null;
+  const syncError = actionData?.intent === 'sync-cover-image' && !actionData.ok ? actionData.error : null;
 
   return (
     <AdminShell user={user} wide>
@@ -179,8 +274,11 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
         solo está disponible en Shopify Plus — esta tienda está en el plan Basic. Esto hace lo mismo a medida: enlaza
         productos que YA EXISTEN en Shopify, cada uno con su propio precio y stock. En la ficha del producto, el
         cliente ve un selector como el de una variante normal; al cambiar de medida salta a la ficha real de ese
-        producto, así que el precio que ve siempre es el precio real y en vivo de ese producto — si lo cambias en
-        Shopify, se actualiza solo, sin tocar nada aquí.
+        producto, así que el precio que ve siempre es el precio real y en vivo de ese producto. Cada producto que
+        entra en un grupo se oculta solo de su categoría/colección — para que en el catálogo se vea un único &quot;tipo de
+        cable&quot; en vez de una ficha por medida, asígnale al grupo una <b>portada</b>: un producto (puede ser nuevo,
+        con el nombre genérico del tipo, o cualquiera de los que ya tengas) que se queda visible en su categoría y
+        cuya ficha, al visitarla, salta sola a la del primer producto del grupo por orden.
       </p>
 
       <div className="admin-card">
@@ -213,6 +311,7 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
       {groups.map((group) => {
         const items = [...(group.data.items ?? [])].sort((a, b) => a.order - b.order);
         const showingSearch = searchResult && searchResult.groupId === group.id;
+        const cover = group.data.cover;
 
         return (
           <div className="admin-card" key={group.id}>
@@ -229,8 +328,35 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
               </Form>
             </div>
 
+            <div className="admin-hint" style={{display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap'}}>
+              <strong style={{color: 'var(--text)'}}>Portada:</strong>
+              {cover ? (
+                <>
+                  <span>{cover.title}</span>
+                  <Form method="post" style={{display: 'inline'}}>
+                    <input type="hidden" name="intent" value="sync-cover-image" />
+                    <input type="hidden" name="groupId" value={group.id} />
+                    <button type="submit" className="admin-btn admin-btn--outline" disabled={isBusy}>
+                      Actualizar foto desde el primero
+                    </button>
+                  </Form>
+                  <Form method="post" style={{display: 'inline'}}>
+                    <input type="hidden" name="intent" value="remove-cover" />
+                    <input type="hidden" name="groupId" value={group.id} />
+                    <button type="submit" className="admin-btn admin-btn--outline" disabled={isBusy}>
+                      Quitar portada
+                    </button>
+                  </Form>
+                </>
+              ) : (
+                <span>Sin asignar — búscala abajo y pulsa &quot;Usar como portada&quot;.</span>
+              )}
+            </div>
+            {coverError && <p className="admin-msg--error">{coverError}</p>}
+            {syncError && <p className="admin-msg--error">{syncError}</p>}
+
             {items.length === 0 ? (
-              <p className="admin-hint">Sin productos todavía — búscalos abajo y añádelos.</p>
+              <p className="admin-hint" style={{marginTop: 12}}>Sin productos todavía — búscalos abajo y añádelos.</p>
             ) : (
               // Un único formulario para toda la tabla: cambia el orden o el
               // valor de las filas que quieras y pulsa "Guardar cambios" una
@@ -319,27 +445,42 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
                 <tbody>
                   {searchResult.results.map((product) => {
                     const alreadyIn = items.some((i) => i.productId === product.id);
+                    const isCover = cover?.productId === product.id;
                     return (
                       <tr key={product.id}>
                         <td>
                           {product.title} <span className="admin-badge admin-badge--dry">{product.status}</span>
                         </td>
-                        <td colSpan={alreadyIn ? 3 : 1}>
-                          {alreadyIn ? (
+                        <td colSpan={alreadyIn || isCover ? 3 : 1}>
+                          {isCover ? (
+                            <span className="admin-hint">Ya es la portada de este grupo.</span>
+                          ) : alreadyIn ? (
                             <span className="admin-hint">Ya está en este grupo.</span>
                           ) : (
-                            <Form method="post" style={{display: 'flex', gap: 8, alignItems: 'center'}}>
-                              <input type="hidden" name="intent" value="add-item" />
-                              <input type="hidden" name="groupId" value={group.id} />
-                              <input type="hidden" name="productId" value={product.id} />
-                              <input type="hidden" name="handle" value={product.handle} />
-                              <input type="hidden" name="title" value={product.title} />
-                              <input type="text" name="value" placeholder="1 m" required style={{width: 90}} />
-                              <input type="number" name="order" defaultValue={items.length + 1} style={{width: 70}} />
-                              <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
-                                Añadir
-                              </button>
-                            </Form>
+                            <div style={{display: 'flex', gap: 16, alignItems: 'center'}}>
+                              <Form method="post" style={{display: 'flex', gap: 8, alignItems: 'center'}}>
+                                <input type="hidden" name="intent" value="add-item" />
+                                <input type="hidden" name="groupId" value={group.id} />
+                                <input type="hidden" name="productId" value={product.id} />
+                                <input type="hidden" name="handle" value={product.handle} />
+                                <input type="hidden" name="title" value={product.title} />
+                                <input type="text" name="value" placeholder="1 m" required style={{width: 90}} />
+                                <input type="number" name="order" defaultValue={items.length + 1} style={{width: 70}} />
+                                <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+                                  Añadir
+                                </button>
+                              </Form>
+                              <Form method="post">
+                                <input type="hidden" name="intent" value="set-cover" />
+                                <input type="hidden" name="groupId" value={group.id} />
+                                <input type="hidden" name="productId" value={product.id} />
+                                <input type="hidden" name="handle" value={product.handle} />
+                                <input type="hidden" name="title" value={product.title} />
+                                <button type="submit" className="admin-btn admin-btn--outline" disabled={isBusy}>
+                                  Usar como portada
+                                </button>
+                              </Form>
+                            </div>
                           )}
                         </td>
                       </tr>
