@@ -620,7 +620,11 @@ body.nav-open { overflow: hidden; }
    (por CSS, según el punto de corte) del slide activo — el valor de aquí
    es solo el aspecto por defecto antes de que React monte (evita un salto
    de layout en la carga). */
-.storehero__panel { position: relative; width: 100%; margin: 0; overflow: hidden; background: #08090b; box-shadow: none; aspect-ratio: 4.9 / 1; max-height: 360px; }
+/* --nav-bg (el mismo color que la cabecera/topbar, distinto en claro y en
+   oscuro) en vez de un negro fijo — así el banner nunca "salta" de color
+   al pasar de la cabecera al hero, se vea lo que se vea del lado del fondo
+   antes de que llegue la foto. */
+.storehero__panel { position: relative; width: 100%; margin: 0; overflow: hidden; background: var(--nav-bg); box-shadow: none; aspect-ratio: 4.9 / 1; max-height: 360px; }
 /* Sin position:relative a propósito: los slides (position:absolute) se
    posicionan respecto al panel (que sí tiene alto propio vía
    aspect-ratio), no respecto a este div — si track fuera el contenedor de
@@ -633,14 +637,22 @@ body.nav-open { overflow: hidden; }
 .storehero__slide {
   position: absolute; inset: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
   aspect-ratio: 4.9 / 1; min-width: 0; overflow: hidden; isolation: isolate;
-  text-decoration: none; background: #08090b; transition: transform .55s var(--ease);
+  text-decoration: none; background: var(--nav-bg); transition: transform .55s var(--ease);
 }
 .storehero__slide:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
 .storehero__slide-img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 62% center; transition: transform .65s var(--ease); }
 .storehero__slide:hover .storehero__slide-img, .storehero__slide:focus-visible .storehero__slide-img { transform: scale(1.025); }
+/* La foto se funde con --nav-bg (el mismo fondo de la cabecera) por los
+   cuatro lados en vez de cortar en seco: a la izquierda, donde vive el
+   texto, de sobra para que siempre se lea bien encima de cualquier foto;
+   arriba/abajo, un filo fino; y a la derecha, un desvanecido sutil para
+   que el borde de la foto nunca se note como un corte recto. */
 .storehero__slide::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(5,6,8,.97) 0%, rgba(5,6,8,.89) 25%, rgba(5,6,8,.56) 47%, rgba(5,6,8,.08) 76%, rgba(5,6,8,.02) 100%), linear-gradient(0deg, rgba(5,6,8,.25), transparent 32%);
+  background:
+    linear-gradient(90deg, var(--nav-bg) 0%, color-mix(in srgb, var(--nav-bg) 89%, transparent) 25%, color-mix(in srgb, var(--nav-bg) 56%, transparent) 47%, color-mix(in srgb, var(--nav-bg) 8%, transparent) 76%, transparent 90%, color-mix(in srgb, var(--nav-bg) 20%, transparent) 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--nav-bg) 25%, transparent), transparent 32%),
+    linear-gradient(180deg, color-mix(in srgb, var(--nav-bg) 16%, transparent), transparent 18%);
 }
 .storehero__slide--plain::before { display: none; }
 @media (prefers-reduced-motion: reduce) { .storehero__slide-img { transition: none; } }
@@ -726,7 +738,7 @@ body.nav-open { overflow: hidden; }
   .storehero__slide, .storehero__panel { aspect-ratio: 4.9 / 1; max-height: 490px; }
   .storehero__slide { justify-content: flex-start; }
   .storehero__slide-img { object-position: 64% center; }
-  .storehero__slide::before { background: linear-gradient(90deg, rgba(5,6,8,.92) 0%, rgba(5,6,8,.78) 58%, rgba(5,6,8,.24) 100%), linear-gradient(0deg, rgba(5,6,8,.58) 0%, transparent 50%); }
+  .storehero__slide::before { background: linear-gradient(90deg, var(--nav-bg) 0%, color-mix(in srgb, var(--nav-bg) 78%, transparent) 58%, color-mix(in srgb, var(--nav-bg) 24%, transparent) 100%), linear-gradient(0deg, color-mix(in srgb, var(--nav-bg) 58%, transparent) 0%, transparent 50%); }
   /* Los banners "solo imagen" llevan el texto ya dibujado dentro de la
      foto — el recorte alto/estrecho pensado para el texto superpuesto
      nuestro se lo comía entero. Aquí se ven enteros (sin recortar),
