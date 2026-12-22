@@ -31,8 +31,8 @@ type ActionResult =
   | {intent: 'search-products'; ok: false; groupId: string; query: string; error: string}
   | {intent: 'add-item'; ok: true}
   | {intent: 'add-item'; ok: false; error: string}
-  | {intent: 'remove-item'; ok: true}
-  | {intent: 'remove-item'; ok: false; error: string}
+  | {intent: 'save-items'; ok: true}
+  | {intent: 'save-items'; ok: false; error: string}
   | {intent: 'delete-group'; ok: true}
   | {intent: 'delete-group'; ok: false; error: string};
 
@@ -122,16 +122,35 @@ export async function action({request, context}: Route.ActionArgs) {
     return data<ActionResult>({intent: 'add-item', ok: true}, {headers});
   }
 
-  if (intent === 'remove-item') {
+  if (intent === 'save-items') {
+    // Un único formulario para toda la tabla: guarda de golpe el
+    // orden/valor de todas las filas (antes había que ir fila a fila, y
+    // reordenar bien varias a la vez era un lío de guardados sueltos). El
+    // botón "Quitar" de una fila también manda este mismo formulario, solo
+    // que además añade "removeProductId" — así los cambios en las demás
+    // filas no se pierden al quitar una.
     const groupId = String(formData.get('groupId') || '');
-    const productId = String(formData.get('productId') || '');
     const group = await getDoc<CombinedListingGroup>(context.env, COMBINED_LISTINGS_COLLECTION, groupId);
     if (!group) {
-      return data<ActionResult>({intent: 'remove-item', ok: false, error: 'No se encontró el grupo.'}, {headers});
+      return data<ActionResult>({intent: 'save-items', ok: false, error: 'No se encontró el grupo.'}, {headers});
     }
-    const items = (group.items ?? []).filter((i) => i.productId !== productId);
+    const productIds = formData.getAll('productId').map(String);
+    const handles = formData.getAll('handle').map(String);
+    const titles = formData.getAll('title').map(String);
+    const values = formData.getAll('value').map(String);
+    const orders = formData.getAll('order').map(String);
+    const removeProductId = formData.get('removeProductId');
+    const items: CombinedListingItem[] = productIds
+      .map((productId, i) => ({
+        productId,
+        handle: handles[i] ?? '',
+        title: titles[i] ?? '',
+        value: (values[i] ?? '').trim(),
+        order: Number(orders[i]) || 0,
+      }))
+      .filter((item) => item.productId !== removeProductId);
     await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, {...group, items} satisfies CombinedListingGroup);
-    return data<ActionResult>({intent: 'remove-item', ok: true}, {headers});
+    return data<ActionResult>({intent: 'save-items', ok: true}, {headers});
   }
 
   if (intent === 'delete-group') {
@@ -213,51 +232,56 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
             {items.length === 0 ? (
               <p className="admin-hint">Sin productos todavía — búscalos abajo y añádelos.</p>
             ) : (
-              <table className="admin-table" style={{marginTop: 12}}>
-                <thead>
-                  <tr>
-                    <th>Orden</th>
-                    <th>Valor (lo ve el cliente)</th>
-                    <th>Producto</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => (
-                    <tr key={item.productId}>
-                      <td colSpan={2}>
-                        {/* Mismo intent que al añadirlo (add-item): al llevar el mismo
-                            productId, sobreescribe ese elemento del grupo en vez de
-                            duplicarlo — así editar es solo "añadirlo otra vez" con
-                            otro valor/orden. */}
-                        <Form method="post" style={{display: 'flex', alignItems: 'center', gap: 8}}>
-                          <input type="hidden" name="intent" value="add-item" />
-                          <input type="hidden" name="groupId" value={group.id} />
+              // Un único formulario para toda la tabla: cambia el orden o el
+              // valor de las filas que quieras y pulsa "Guardar cambios" una
+              // sola vez al final — antes había que guardar fila a fila, y
+              // reordenar varias a la vez era un lío.
+              <Form method="post">
+                <input type="hidden" name="intent" value="save-items" />
+                <input type="hidden" name="groupId" value={group.id} />
+                <div style={{display: 'flex', justifyContent: 'flex-end', marginTop: 12}}>
+                  <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>
+                    Guardar cambios
+                  </button>
+                </div>
+                <table className="admin-table" style={{marginTop: 8}}>
+                  <thead>
+                    <tr>
+                      <th>Orden</th>
+                      <th>Valor (lo ve el cliente)</th>
+                      <th>Producto</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => (
+                      <tr key={item.productId}>
+                        <td>
                           <input type="hidden" name="productId" value={item.productId} />
                           <input type="hidden" name="handle" value={item.handle} />
                           <input type="hidden" name="title" value={item.title} />
                           <input type="number" name="order" defaultValue={item.order} style={{width: 60}} />
+                        </td>
+                        <td>
                           <input type="text" name="value" defaultValue={item.value} style={{width: 90}} />
-                          <button type="submit" className="admin-btn admin-btn--outline" disabled={isBusy}>
-                            Guardar
-                          </button>
-                        </Form>
-                      </td>
-                      <td>{item.title}</td>
-                      <td>
-                        <Form method="post" style={{display: 'inline'}}>
-                          <input type="hidden" name="intent" value="remove-item" />
-                          <input type="hidden" name="groupId" value={group.id} />
-                          <input type="hidden" name="productId" value={item.productId} />
-                          <button type="submit" className="admin-btn admin-btn--outline" disabled={isBusy}>
+                        </td>
+                        <td>{item.title}</td>
+                        <td>
+                          <button
+                            type="submit"
+                            name="removeProductId"
+                            value={item.productId}
+                            className="admin-btn admin-btn--outline"
+                            disabled={isBusy}
+                          >
                             Quitar
                           </button>
-                        </Form>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Form>
             )}
 
             <Form
