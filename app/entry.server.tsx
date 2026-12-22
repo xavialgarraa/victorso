@@ -56,6 +56,11 @@ export default async function handleRequest(
     ],
     connectSrc: [
       "'self'",
+      // THREE.GLTFLoader saca las texturas incrustadas en el .glb como
+      // blob: y las vuelve a pedir con fetch() (no con un <img src=...>,
+      // por eso no bastaba con permitir blob: en img-src) — confirmado
+      // interceptando window.fetch en el navegador.
+      'blob:',
       // Los modelos 3D (ver ProductGallery.tsx) se descargan con fetch(),
       // no con una etiqueta <img>/<script> normal — y el archivo .glb vive
       // en el dominio myshopify.com de la tienda (cdn/shop/3d/...), no en
