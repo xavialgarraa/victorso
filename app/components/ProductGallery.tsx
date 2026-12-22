@@ -85,9 +85,9 @@ export function ProductGallery({
     return <div className="pdp__gallery-main" />;
   }
 
-  // Un vídeo (propio o embebido) o un modelo 3D no tiene sentido abrirlo en
-  // el lightbox de zoom de una foto — solo las imágenes son "zoomables".
-  const isZoomable = current.__typename === 'MediaImage';
+  // Un vídeo no tiene mucho sentido "ampliarlo" (ya tiene sus propios
+  // controles) pero una foto o un modelo 3D sí — mismo botón de lupa.
+  const isZoomable = current.__typename === 'MediaImage' || current.__typename === 'Model3d';
 
   return (
     <div className="pdp__gallery">
@@ -159,12 +159,18 @@ export function ProductGallery({
               <Icon name="chevronLeft" />
             </button>
           )}
-          <img
-            className="pdp__lightbox-img"
-            src={current.__typename === 'MediaImage' ? current.image?.url : undefined}
-            alt={current.alt ?? ''}
-            onClick={(e) => e.stopPropagation()}
-          />
+          {current.__typename === 'Model3d' ? (
+            <div className="pdp__lightbox-model" onClick={(e) => e.stopPropagation()}>
+              <Model3dView media={current} />
+            </div>
+          ) : (
+            <img
+              className="pdp__lightbox-img"
+              src={current.__typename === 'MediaImage' ? current.image?.url : undefined}
+              alt={current.alt ?? ''}
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
           {list.length > 1 && (
             <button
               type="button"
@@ -226,20 +232,26 @@ function MediaView({media}: {media: GalleryMedia}) {
   }
 
   if (media.__typename === 'Model3d') {
-    const glb = media.sources.find((s) => s.format === 'GLB' || s.mimeType === 'model/gltf-binary') ?? media.sources[0];
-    if (!glb) return null;
-    return (
-      <model-viewer
-        src={glb.url}
-        poster={media.previewImage?.url}
-        alt={media.alt ?? 'Modelo 3D del producto'}
-        camera-controls
-        auto-rotate
-        shadow-intensity="1"
-        style={{width: '100%', height: '100%'}}
-      />
-    );
+    return <Model3dView media={media} />;
   }
 
   return media.previewImage ? <Image data={media.previewImage} aspectRatio="1/1" sizes="(min-width: 900px) 500px, 100vw" /> : null;
+}
+
+type Model3dMedia = Extract<GalleryMedia, {__typename: 'Model3d'}>;
+
+function Model3dView({media}: {media: Model3dMedia}) {
+  const glb = media.sources.find((s) => s.format === 'GLB' || s.mimeType === 'model/gltf-binary') ?? media.sources[0];
+  if (!glb) return null;
+  return (
+    <model-viewer
+      src={glb.url}
+      poster={media.previewImage?.url}
+      alt={media.alt ?? 'Modelo 3D del producto'}
+      camera-controls
+      auto-rotate
+      shadow-intensity="1"
+      style={{width: '100%', height: '100%'}}
+    />
+  );
 }

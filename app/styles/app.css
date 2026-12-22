@@ -1385,6 +1385,8 @@ section:has(.prodgrid--home) .section__head { margin-bottom: 16px; }
 }
 @keyframes pdpLightboxIn { from { opacity: 0; } to { opacity: 1; } }
 .pdp__lightbox-img { max-width: 92vw; max-height: 88vh; object-fit: contain; border-radius: 4px; }
+.pdp__lightbox-model { width: 92vw; height: 88vh; max-width: 1000px; }
+.pdp__lightbox-model model-viewer { background: transparent; }
 .pdp__lightbox-close {
   position: absolute; top: 18px; right: 18px; width: 42px; height: 42px; border-radius: 50%;
   background: rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center;
