@@ -2135,6 +2135,9 @@ aside li { margin-bottom: .125rem; }
 .product-options-item:hover:not(:disabled) { border-color: var(--red) !important; }
 .product-options-item:disabled { cursor: not-allowed; }
 .product-options-item.link { text-decoration: none; }
+.product-options-item.combined-option { flex-direction: column; height: auto; min-height: 40px; padding: 8px 14px; gap: 2px; text-decoration: none; }
+.product-options-item.combined-option .combined-option__price { font-size: .72rem; font-weight: 700; color: var(--text-muted); }
+.product-options-item.combined-option:hover .combined-option__price { color: var(--red); }
 .product-option-label-swatch { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; border: 1px solid var(--border-strong); }
 .product-option-label-swatch img { width: 100%; height: 100%; object-fit: cover; }
 

@@ -14,6 +14,7 @@ import {ProductGallery} from '~/components/ProductGallery';
 import {ProductForm} from '~/components/ProductForm';
 import {ProductCard} from '~/components/ProductCard';
 import {WishlistButton} from '~/components/WishlistButton';
+import {CombinedLengthSelector, type CombinedListingOption} from '~/components/CombinedLengthSelector';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
 import {PRODUCT_CARD_FRAGMENT, MENU_FRAGMENT} from '~/lib/fragments';
 import {findCategoriesMenuItem, leafContext, groupByHandle} from '~/lib/categoryMenu';
@@ -22,6 +23,7 @@ import {useI18n} from '~/lib/i18n';
 import {getReviews} from '~/lib/productReviews.server';
 import {ProductReviews, ReviewsRatingLine} from '~/components/ProductReviews';
 import {jsonLdHtml} from '~/lib/jsonLd';
+import {getCombinedListingForProduct} from '~/lib/combinedListings.server';
 
 export const meta: Route.MetaFunction = ({data}) => {
   const product = data?.product;
@@ -111,7 +113,45 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     }
   }
 
-  return {product, category};
+  const combined = await loadCombinedListing(context, product.id).catch((error) => {
+    console.error('[products.$handle] combined listing', error);
+    return null;
+  });
+
+  return {product, category, combined};
+}
+
+/** Ver ~/lib/combinedListings.server.ts — sustituto casero de Shopify
+ * Combined Listings (solo disponible en Plus). Si este producto pertenece a
+ * un grupo, pide el precio/disponibilidad EN VIVO de cada producto
+ * hermano — nunca se guarda un precio propio aparte, así que no hay nada
+ * que se pueda desincronizar del real. */
+async function loadCombinedListing(
+  context: Route.LoaderArgs['context'],
+  productId: string,
+): Promise<{optionName: string; options: CombinedListingOption[]} | null> {
+  const group = await getCombinedListingForProduct(context.env, productId);
+  if (!group || group.data.items.length < 2) return null;
+
+  const ids = group.data.items.map((item) => item.productId);
+  const {nodes} = await context.storefront.query<CombinedSiblingsResult>(COMBINED_SIBLINGS_QUERY, {variables: {ids}});
+
+  const byId = new Map(nodes.filter((n): n is NonNullable<typeof n> => Boolean(n)).map((n) => [n.id, n]));
+
+  const options: CombinedListingOption[] = group.data.items
+    .map((item) => {
+      const live = byId.get(item.productId);
+      return {
+        handle: live?.handle ?? item.handle,
+        value: item.value,
+        order: item.order,
+        price: live?.selectedOrFirstAvailableVariant?.price ?? null,
+        availableForSale: live?.selectedOrFirstAvailableVariant?.availableForSale ?? true,
+      };
+    })
+    .sort((a, b) => a.order - b.order);
+
+  return {optionName: group.data.optionName, options};
 }
 
 function loadDeferredData({context}: Route.LoaderArgs, productId: string) {
@@ -131,7 +171,7 @@ function loadDeferredData({context}: Route.LoaderArgs, productId: string) {
 }
 
 export default function Product() {
-  const {product, related, reviews, category} = useLoaderData<typeof loader>();
+  const {product, related, reviews, category, combined} = useLoaderData<typeof loader>();
   const [activeTab, setActiveTab] = useState<'description' | 'reviews'>('description');
 
   const selectedVariant = useOptimisticVariant(
@@ -268,6 +308,14 @@ export default function Product() {
               compareAtPrice={selectedVariant?.compareAtPrice}
             />
           </div>
+
+          {combined && (
+            <CombinedLengthSelector
+              optionName={combined.optionName}
+              options={combined.options}
+              currentHandle={product.handle}
+            />
+          )}
 
           <ProductForm
             productId={product.id}
@@ -494,6 +542,38 @@ const PRODUCT_QUERY = `#graphql
     }
   }
   ${PRODUCT_FRAGMENT}
+` as const;
+
+type CombinedSiblingsResult = {
+  nodes: Array<{
+    id: string;
+    handle: string;
+    selectedOrFirstAvailableVariant: {
+      price: Pick<import('@shopify/hydrogen/storefront-api-types').MoneyV2, 'amount' | 'currencyCode'>;
+      availableForSale: boolean;
+    } | null;
+  } | null>;
+};
+
+// nodes(ids:) (no products(query:)) porque lo que tenemos son ids
+// concretos guardados por nosotros, no un filtro de búsqueda — y
+// selectedOrFirstAvailableVariant con selectedOptions vacío porque estos
+// cables no tienen variantes reales, un selectedOptions vacío ya devuelve
+// la única variante que tienen.
+const COMBINED_SIBLINGS_QUERY = `#graphql
+  query CombinedSiblings($ids: [ID!]!, $country: CountryCode, $language: LanguageCode)
+    @inContext(country: $country, language: $language) {
+    nodes(ids: $ids) {
+      ... on Product {
+        id
+        handle
+        selectedOrFirstAvailableVariant(selectedOptions: [], ignoreUnknownOptions: true) {
+          price { amount currencyCode }
+          availableForSale
+        }
+      }
+    }
+  }
 ` as const;
 
 const RELATED_PRODUCTS_QUERY = `#graphql

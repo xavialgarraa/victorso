@@ -11,6 +11,7 @@ const NAV_GROUPS: Array<{label: string | null; items: Array<{to: string; label: 
       {to: '/admin-interno/proveedores', label: 'Proveedores', end: false},
       {to: '/admin-interno/distribuidores', label: 'Distribuidores', end: false},
       {to: '/admin-interno/crear-producto', label: 'Crear producto', end: false},
+      {to: '/admin-interno/combinados', label: 'Listados combinados', end: false},
     ],
   },
   {
