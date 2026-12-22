@@ -13,6 +13,7 @@ import {CollectionBanner} from '~/components/CollectionBanner';
 import {Icon} from '~/lib/icons';
 import {guessCategoryIcon} from '~/lib/categoryIcons';
 import {listCategoryCovers} from '~/lib/categoryCovers.server';
+import {getGroupedProductIds} from '~/lib/combinedListings.server';
 import {
   findCategoriesMenuItem,
   groupByHandle,
@@ -105,7 +106,7 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     throw redirect('/collections');
   }
 
-  const [{collection}, {collection: countData}, banner, categoryCovers, {menu}] = await Promise.all([
+  const [{collection}, {collection: countData}, banner, categoryCovers, {menu}, groupedProductIds] = await Promise.all([
     storefront.query(COLLECTION_QUERY, {
       variables: {
         handle,
@@ -129,6 +130,10 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     // Víctor pueda reordenar/renombrar/mover desde el editor de
     // Navegación de Shopify sin tocar nada aquí.
     storefront.query(CATEGORIES_MENU_QUERY),
+    // Productos que ya están dentro de un listado combinado (ver
+    // combinedListings.server.ts) — se quitan de todos los listados de
+    // colección de abajo, porque su "portada" ya los representa a todos.
+    getGroupedProductIds(context.env).catch((): Set<string> => new Set()),
   ]);
 
   if (!collection) {
@@ -136,6 +141,11 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
   }
 
   redirectIfHandleIsLocalized(request, {handle, data: collection});
+
+  if (groupedProductIds.size > 0) {
+    collection.products.nodes = collection.products.nodes.filter((p) => !groupedProductIds.has(p.id));
+    if (countData) countData.products.nodes = countData.products.nodes.filter((p) => !groupedProductIds.has(p.id));
+  }
 
   const resultCount = countData?.products.nodes.length ?? collection.products.nodes.length;
   // findCategoriesMenuItem/leafContext/groupByHandle viven en un módulo
@@ -195,6 +205,7 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     );
     const seen = new Set<string>();
     const merged = [...collection.products.nodes, ...perSubcategory.flatMap((d) => d.collection?.products.nodes ?? [])]
+      .filter((p) => !groupedProductIds.has(p.id))
       .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
     groupResultCount = merged.length;
     const sorted = sortGroupProducts(merged, sortConfig.value);

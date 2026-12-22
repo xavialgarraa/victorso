@@ -4,6 +4,7 @@ import {PRODUCT_CARD_FRAGMENT, MENU_FRAGMENT} from '~/lib/fragments';
 import {ProductListing, type ListingFilter, type CategoryLinkGroup} from '~/components/ProductListing';
 import {useI18n} from '~/lib/i18n';
 import {findCategoriesMenuItem, categoryGroups, subcategoriesOf} from '~/lib/categoryMenu';
+import {getGroupedProductIds} from '~/lib/combinedListings.server';
 
 // El canonical apunta siempre a la página actual (?page=N incluido), no
 // solo a la página 1 — con 21 páginas de 12 productos, decirle a Google
@@ -50,10 +51,16 @@ export async function loader({context, request}: Route.LoaderArgs) {
   const {storefront} = context;
   const url = new URL(request.url);
 
-  const {products} = await storefront.query(ALL_PRODUCTS_QUERY, {
-    variables: {},
-    cache: storefront.CacheShort(),
-  });
+  const [{products}, groupedProductIds] = await Promise.all([
+    storefront.query(ALL_PRODUCTS_QUERY, {
+      variables: {},
+      cache: storefront.CacheShort(),
+    }),
+    // Productos ya dentro de un listado combinado (ver
+    // combinedListings.server.ts) — fuera de "Todos los productos", igual
+    // que de cualquier colección: su "portada" ya los representa.
+    getGroupedProductIds(context.env).catch((): Set<string> => new Set()),
+  ]);
 
   const collectionsData = await storefront.query(CATEGORY_LINKS_QUERY, {
     variables: {headerMenuHandle: 'main-menu'},
@@ -91,7 +98,9 @@ export async function loader({context, request}: Route.LoaderArgs) {
   // I18nProvider del lado del cliente), así que sigue el mismo criterio.
   if (unclassified.length > 0) groups.push({title: 'Otras categorías', items: unclassified});
 
-  const allProducts = products.nodes;
+  const allProducts = groupedProductIds.size > 0
+    ? products.nodes.filter((p) => !groupedProductIds.has(p.id))
+    : products.nodes;
 
   // --- Filtros seleccionados por la URL ---
   const selectedFilters = url.searchParams.getAll('filter').map((f) => {

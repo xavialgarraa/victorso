@@ -12,9 +12,10 @@ import {
 import {getDoc, setDoc, deleteDoc} from '~/lib/firestore.server';
 import {
   getProductCollectionIds,
-  removeProductFromCollections,
   addProductToCollections,
   syncProductImagesFrom,
+  syncProductPriceFrom,
+  createCoverProduct,
 } from '~/lib/shopifyProducts.server';
 
 export const meta: Route.MetaFunction = () => {
@@ -64,6 +65,8 @@ export async function action({request, context}: Route.ActionArgs) {
   if (intent === 'create-group') {
     const groupId = slugify(String(formData.get('groupId') || ''));
     const optionName = String(formData.get('optionName') || '').trim() || 'Longitud';
+    const coverTitle = String(formData.get('coverTitle') || '').trim();
+    const coverVendor = String(formData.get('coverVendor') || '').trim();
     if (!groupId) {
       return data<ActionResult>({intent: 'create-group', ok: false, error: 'Falta un id para el grupo.'}, {headers});
     }
@@ -74,7 +77,30 @@ export async function action({request, context}: Route.ActionArgs) {
         {headers},
       );
     }
-    await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, {optionName, items: []} satisfies CombinedListingGroup);
+
+    const group: CombinedListingGroup = {optionName, items: []};
+    // Si se da un título, la portada (ver combinedListings.server.ts) se
+    // crea sola aquí mismo, con solo título y marca — nadie tiene que entrar
+    // antes a Shopify a crear un producto a mano. Se queda sin fotos/precio
+    // propios hasta que se añada el primer cable real al grupo (ver intent
+    // add-item), momento en el que se rellenan solos.
+    if (coverTitle) {
+      try {
+        const cover = await createCoverProduct(context.env, coverTitle, coverVendor);
+        group.cover = {productId: cover.productId, handle: cover.handle, title: coverTitle};
+      } catch (error) {
+        return data<ActionResult>(
+          {
+            intent: 'create-group',
+            ok: false,
+            error: `No se pudo crear la portada: ${error instanceof Error ? error.message : 'error desconocido'}`,
+          },
+          {headers},
+        );
+      }
+    }
+
+    await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, group satisfies CombinedListingGroup);
     return data<ActionResult>({intent: 'create-group', ok: true}, {headers});
   }
 
@@ -127,20 +153,32 @@ export async function action({request, context}: Route.ActionArgs) {
     if (!group) {
       return data<ActionResult>({intent: 'add-item', ok: false, error: 'No se encontró el grupo.'}, {headers});
     }
+    const wasEmpty = (group.items ?? []).length === 0;
     const items: CombinedListingItem[] = (group.items ?? []).filter((i) => i.productId !== productId);
     const newItem: CombinedListingItem = {productId, handle, title, value, order: Number.isFinite(order) ? order : 0};
 
-    // Cada producto que se añade a un grupo deja de salir en su categoría
-    // de siempre — para eso está la "portada" (ver intent set-cover más
-    // abajo), que es la que se queda visible representando al grupo entero.
-    try {
-      const collectionIds = await getProductCollectionIds(context.env, productId);
-      if (collectionIds.length > 0) {
-        await removeProductFromCollections(context.env, productId, collectionIds);
-        newItem.hiddenFromCollectionIds = collectionIds;
+    // El producto en sí no se toca en Shopify (se queda en sus colecciones
+    // de siempre) — es el listado de colección de la propia web el que ya
+    // no lo enseña, porque ahora está dentro de un grupo (ver
+    // getGroupedProductIds en combinedListings.server.ts). El primer
+    // producto real que entra en el grupo es el que le "presta" a la
+    // portada dónde aparecer (sus mismas colecciones), qué foto enseñar y
+    // qué precio mostrar en la tarjeta — así la portada, recién creada y
+    // sin nada propio, queda lista sin que nadie tenga que tocar Shopify a
+    // mano.
+    if (wasEmpty && group.cover) {
+      try {
+        const collectionIds = await getProductCollectionIds(context.env, productId);
+        await Promise.all([
+          collectionIds.length > 0
+            ? addProductToCollections(context.env, group.cover.productId, collectionIds)
+            : Promise.resolve(),
+          syncProductImagesFrom(context.env, group.cover.productId, productId),
+          syncProductPriceFrom(context.env, group.cover.productId, productId),
+        ]);
+      } catch (error) {
+        console.error('[admin-interno/combinados] add-item cover sync', productId, error);
       }
-    } catch (error) {
-      console.error('[admin-interno/combinados] add-item hide', productId, error);
     }
 
     items.push(newItem);
@@ -175,18 +213,10 @@ export async function action({request, context}: Route.ActionArgs) {
       items.push({...existing, value: (values[i] ?? '').trim(), order: Number(orders[i]) || 0});
     }
 
-    if (removeProductId) {
-      // Si el que se quita del grupo estaba oculto de sus colecciones, se
-      // le devuelve el sitio de siempre — ya no es "una variante", es un
-      // producto normal otra vez.
-      const removed = existingById.get(removeProductId);
-      if (removed?.hiddenFromCollectionIds?.length) {
-        await addProductToCollections(context.env, removeProductId, removed.hiddenFromCollectionIds).catch((error) =>
-          console.error('[admin-interno/combinados] save-items restore', removeProductId, error),
-        );
-      }
-    }
-
+    // Quitarlo del grupo no toca nada en Shopify — el producto nunca se
+    // había quitado de sus colecciones, así que no hay nada que devolver:
+    // vuelve a salir en su colección de siempre en cuanto deje de estar en
+    // este array (ver getGroupedProductIds).
     await setDoc(context.env, COMBINED_LISTINGS_COLLECTION, groupId, {...group, items} satisfies CombinedListingGroup);
     return data<ActionResult>({intent: 'save-items', ok: true}, {headers});
   }
@@ -214,9 +244,10 @@ export async function action({request, context}: Route.ActionArgs) {
     );
     const first = [...(group.items ?? [])].sort((a, b) => a.order - b.order)[0];
     if (first) {
-      await syncProductImagesFrom(context.env, productId, first.productId).catch((error) =>
-        console.error('[admin-interno/combinados] set-cover sync images', error),
-      );
+      await Promise.all([
+        syncProductImagesFrom(context.env, productId, first.productId),
+        syncProductPriceFrom(context.env, productId, first.productId),
+      ]).catch((error) => console.error('[admin-interno/combinados] set-cover sync', error));
     }
     return data<ActionResult>({intent: 'set-cover', ok: true}, {headers});
   }
@@ -231,7 +262,10 @@ export async function action({request, context}: Route.ActionArgs) {
     if (!first) {
       return data<ActionResult>({intent: 'sync-cover-image', ok: false, error: 'El grupo no tiene productos todavía.'}, {headers});
     }
-    await syncProductImagesFrom(context.env, group.cover.productId, first.productId);
+    await Promise.all([
+      syncProductImagesFrom(context.env, group.cover.productId, first.productId),
+      syncProductPriceFrom(context.env, group.cover.productId, first.productId),
+    ]);
     return data<ActionResult>({intent: 'sync-cover-image', ok: true}, {headers});
   }
 
@@ -274,11 +308,12 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
         solo está disponible en Shopify Plus — esta tienda está en el plan Basic. Esto hace lo mismo a medida: enlaza
         productos que YA EXISTEN en Shopify, cada uno con su propio precio y stock. En la ficha del producto, el
         cliente ve un selector como el de una variante normal; al cambiar de medida salta a la ficha real de ese
-        producto, así que el precio que ve siempre es el precio real y en vivo de ese producto. Cada producto que
-        entra en un grupo se oculta solo de su categoría/colección — para que en el catálogo se vea un único &quot;tipo de
-        cable&quot; en vez de una ficha por medida, asígnale al grupo una <b>portada</b>: un producto (puede ser nuevo,
-        con el nombre genérico del tipo, o cualquiera de los que ya tengas) que se queda visible en su categoría y
-        cuya ficha, al visitarla, salta sola a la del primer producto del grupo por orden.
+        producto, así que el precio que ve siempre es el precio real y en vivo de ese producto. Los productos del
+        grupo no se tocan en Shopify — se quedan en sus colecciones de siempre — pero la propia web deja de
+        enseñarlos ahí (sí se pueden seguir buscando en el buscador) en cuanto están dentro de un grupo: ponle al
+        grupo un <b>nombre genérico y una marca</b> y, al crearlo, se crea sola la <b>portada</b> — un producto nuevo
+        con solo ese título y esa marca, que es el único que se queda visible en la categoría. En cuanto añadas el
+        primer cable, la portada copia de él su foto y su precio.
       </p>
 
       <div className="admin-card">
@@ -295,6 +330,18 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
             <label>
               Nombre de la opción (lo ve el cliente)
               <input type="text" name="optionName" placeholder="Ej. Longitud" defaultValue="Longitud" required />
+            </label>
+          </div>
+          <div>
+            <label>
+              Nombre genérico del tipo (crea la portada sola)
+              <input type="text" name="coverTitle" placeholder="Ej. Cable XLR EMELEC" style={{minWidth: 220}} />
+            </label>
+          </div>
+          <div>
+            <label>
+              Marca de la portada
+              <input type="text" name="coverVendor" placeholder="Ej. EMELEC" style={{minWidth: 160}} />
             </label>
           </div>
           <button type="submit" className="admin-btn admin-btn--primary" disabled={isBusy}>

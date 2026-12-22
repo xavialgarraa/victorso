@@ -12,12 +12,15 @@ import {listDocs, type FirestoreDoc} from '~/lib/firestore.server';
  * producto real, se nota solo.
  *
  * Para que en la categoría/colección solo se vea "un tipo de cable" (y no
- * una ficha por cada medida), cada producto que se añade a un grupo se
- * oculta solo de sus colecciones — y el grupo puede tener una "portada": un
- * producto aparte (uno cualquiera, lo elige quien lleva el panel) que se
- * deja visible en su categoría con el nombre genérico del tipo de cable;
- * visitar su ficha redirige sola a la del primer producto por orden (ver
- * products.$handle.tsx).
+ * una ficha por cada medida): los productos reales del grupo NO se tocan en
+ * Shopify, se quedan en sus colecciones de siempre — es el listado de
+ * colección en la propia web (ver collections.$handle.tsx/collections.all.tsx)
+ * el que no los enseña, porque getGroupedProductIds() dice que están dentro
+ * de un grupo. El grupo tiene una "portada": un producto aparte, creado solo
+ * al crear el grupo (ver createCoverProduct en shopifyProducts.server.ts),
+ * que se deja visible en su categoría con el nombre genérico del tipo de
+ * cable; visitar su ficha redirige sola a la del primer producto por orden
+ * (ver products.$handle.tsx).
  */
 
 export const COMBINED_LISTINGS_COLLECTION = 'combined_listings';
@@ -29,9 +32,6 @@ export type CombinedListingItem = {
   /** Lo que ve el cliente en el botón del selector, p.ej. "1 m". */
   value: string;
   order: number;
-  /** Colecciones de las que se quitó automáticamente este producto al
-   * añadirlo al grupo — para poder devolverlo ahí si se quita del grupo. */
-  hiddenFromCollectionIds?: string[];
 };
 
 export type CombinedListingCover = {
@@ -74,4 +74,18 @@ export async function getCombinedListingForCover(
 ): Promise<FirestoreDoc<CombinedListingGroup> | null> {
   const groups = await listCombinedListings(env);
   return groups.find((g) => g.data.cover?.productId === productId) ?? null;
+}
+
+/** Todos los ids de producto que están, ahora mismo, dentro de algún grupo —
+ * para que el listado de una colección (ver collections.$handle.tsx /
+ * collections.all.tsx) los quite de la vista sin tener que tocar nada en
+ * Shopify: el producto se queda en su colección de siempre, solo que la web
+ * no lo enseña porque la "portada" ya representa a todo el grupo. */
+export async function getGroupedProductIds(env: Env): Promise<Set<string>> {
+  const groups = await listCombinedListings(env);
+  const ids = new Set<string>();
+  for (const g of groups) {
+    for (const item of g.data.items ?? []) ids.add(item.productId);
+  }
+  return ids;
 }

@@ -199,40 +199,18 @@ export async function getProductCollectionIds(env: Env, productId: string): Prom
   return result.product?.collections.nodes.map((c) => c.id) ?? [];
 }
 
-/** Quita un producto de las colecciones dadas — la Admin API no tiene una
- * mutación "quita este producto de todas sus colecciones", hay que ir
- * colección a colección. Los errores de colecciones sueltas no frenan el
- * resto (p.ej. una colección automática puede rechazar el intento). */
-export async function removeProductFromCollections(
-  env: Env,
-  productId: string,
-  collectionIds: string[],
-): Promise<void> {
-  for (const collectionId of collectionIds) {
-    try {
-      await adminQuery(
-        env,
-        `mutation($id: ID!, $productIds: [ID!]!) {
-          collectionRemoveProducts(id: $id, productIds: $productIds) { job { id } }
-        }`,
-        {id: collectionId, productIds: [productId]},
-      );
-    } catch (error) {
-      console.error('[removeProductFromCollections]', collectionId, productId, error);
-    }
-  }
-}
-
-/** Lo contrario de removeProductFromCollections — para cuando un producto
- * deja de ser una "variante oculta" de un listado combinado (se quita del
- * grupo) y hay que devolverlo a donde estaba. */
+/** Mete un producto en las mismas colecciones que otro — se usa para que la
+ * "portada" de un listado combinado (ver combinedListings.server.ts)
+ * aparezca en la misma categoría que el primer cable real del grupo.
+ * (A diferencia de collectionRemoveProducts, collectionAddProducts no
+ * devuelve un job — aplica en el momento.) */
 export async function addProductToCollections(env: Env, productId: string, collectionIds: string[]): Promise<void> {
   for (const collectionId of collectionIds) {
     try {
       await adminQuery(
         env,
         `mutation($id: ID!, $productIds: [ID!]!) {
-          collectionAddProducts(id: $id, productIds: $productIds) { job { id } }
+          collectionAddProducts(id: $id, productIds: $productIds) { userErrors { message } }
         }`,
         {id: collectionId, productIds: [productId]},
       );
@@ -279,6 +257,96 @@ export async function syncProductImagesFrom(env: Env, targetProductId: string, s
     }`,
     {productId: targetProductId, media: urls.map((url) => ({originalSource: url, mediaContentType: 'IMAGE'}))},
   );
+}
+
+async function getDefaultVariantId(env: Env, productId: string): Promise<string | null> {
+  const result = await adminQuery<{product: {variants: {nodes: Array<{id: string}>}} | null}>(
+    env,
+    `query($id: ID!) { product(id: $id) { variants(first: 1) { nodes { id } } } }`,
+    {id: productId},
+  );
+  return result.product?.variants.nodes[0]?.id ?? null;
+}
+
+/** Copia el precio de un producto a otro — mismo motivo que
+ * syncProductImagesFrom: la "portada" de un listado combinado enseña el
+ * precio del primer producto real del grupo, para que la tarjeta en la
+ * categoría no salga a 0€. */
+export async function syncProductPriceFrom(env: Env, targetProductId: string, sourceProductId: string): Promise<void> {
+  const source = await adminQuery<{product: {variants: {nodes: Array<{price: string}>}} | null}>(
+    env,
+    `query($id: ID!) { product(id: $id) { variants(first: 1) { nodes { price } } } }`,
+    {id: sourceProductId},
+  );
+  const price = source.product?.variants.nodes[0]?.price;
+  if (!price) return;
+
+  const variantId = await getDefaultVariantId(env, targetProductId);
+  if (!variantId) return;
+
+  await adminQuery(
+    env,
+    `mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+      productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { message } }
+    }`,
+    {productId: targetProductId, variants: [{id: variantId, price}]},
+  );
+}
+
+/** Crea el producto "portada" de un listado combinado (ver
+ * combinedListings.server.ts): un producto normal, activo y publicado en
+ * todos los canales, sin inventario rastreado (nunca se vende de verdad —
+ * su ficha redirige sola al primer producto del grupo, ver
+ * products.$handle.tsx) y sin fotos ni precio propios todavía — se
+ * rellenan solos (ver syncProductImagesFrom/syncProductPriceFrom) en
+ * cuanto se añade el primer producto real al grupo. */
+export async function createCoverProduct(env: Env, title: string, vendor: string): Promise<{productId: string; handle: string}> {
+  const created = await adminQuery<{
+    productCreate: {
+      product: {id: string; handle: string; variants: {nodes: Array<{id: string}>}} | null;
+      userErrors: Array<{message: string}>;
+    };
+  }>(
+    env,
+    `mutation($input: ProductInput!) {
+      productCreate(input: $input) {
+        product { id handle variants(first: 1) { nodes { id } } }
+        userErrors { field message }
+      }
+    }`,
+    {input: {title, vendor, status: 'ACTIVE'}},
+  );
+  const userErrors = created.productCreate.userErrors;
+  if (userErrors.length > 0 || !created.productCreate.product) {
+    throw new Error(`productCreate: ${userErrors.map((e) => e.message).join(', ') || 'sin producto devuelto'}`);
+  }
+  const product = created.productCreate.product;
+  const variantId = product.variants.nodes[0]?.id;
+
+  if (variantId) {
+    await adminQuery(
+      env,
+      `mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+        productVariantsBulkUpdate(productId: $productId, variants: $variants) { userErrors { message } }
+      }`,
+      {productId: product.id, variants: [{id: variantId, inventoryItem: {tracked: false}}]},
+    ).catch((error) => console.error('[createCoverProduct] disable inventory tracking', error));
+  }
+
+  try {
+    const publicationIds = await getAllPublicationIds(env);
+    await adminQuery(
+      env,
+      `mutation($id: ID!, $input: [PublicationInput!]!) {
+        publishablePublish(id: $id, input: $input) { userErrors { field message } }
+      }`,
+      {id: product.id, input: publicationIds.map((publicationId) => ({publicationId}))},
+    );
+  } catch (error) {
+    console.error('[createCoverProduct] publish', product.id, error);
+  }
+
+  return {productId: product.id, handle: product.handle};
 }
 
 /** Pasa productos a borrador (p.ej. porque un proveedor los ha
