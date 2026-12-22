@@ -8,7 +8,7 @@ import {Icon} from '~/lib/icons';
 import {useI18n} from '~/lib/i18n';
 import {parseReviewStats} from '~/lib/reviewStats';
 import {truncateToSentence} from '~/lib/text';
-import {COVER_PRODUCT_TAG} from '~/lib/combinedListingsShared';
+import {badgeKeyFromTags} from '~/lib/combinedListingsShared';
 
 const LOW_STOCK_THRESHOLD = 3;
 
@@ -30,18 +30,18 @@ export function ProductCard({product}: {product: ProductCardFragment}) {
   const lowStock = variant?.availableForSale && typeof qty === 'number' && qty > 0 && qty <= LOW_STOCK_THRESHOLD;
   const stats = parseReviewStats(product.reviewsMetafield?.value);
   // La "portada" de un listado combinado (ver combinedListings.server.ts)
-  // lleva este tag puesto al crearla — así la tarjeta avisa de que, detrás,
-  // hay varias medidas entre las que elegir.
-  const isCover = product.tags?.includes(COVER_PRODUCT_TAG);
+  // lleva un tag puesto al crearla que dice qué varía dentro (medida,
+  // color...) — así la tarjeta avisa de qué hay detrás, sin abrirla.
+  const coverBadgeKey = badgeKeyFromTags(product.tags);
 
   return (
     <article className="pcard">
       <Link to={`/products/${product.handle}`} prefetch="intent">
         <div className="pcard__imgwrap">
           <WishlistButton handle={product.handle} className="pcard__wishlist" />
-          {(hasOffer || !variant?.availableForSale || lowStock || isCover) && (
+          {(hasOffer || !variant?.availableForSale || lowStock || coverBadgeKey) && (
             <div className="pcard__badges">
-              {isCover && <span className="badge badge--sizes">{t('variousSizes')}</span>}
+              {coverBadgeKey && <span className="badge badge--sizes">{t(coverBadgeKey)}</span>}
               {hasOffer && <span className="badge badge--offer">-{pct}%</span>}
               {!variant?.availableForSale && (
                 <span className="badge badge--outlet">{t('outOfStock')}</span>

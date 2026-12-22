@@ -17,6 +17,7 @@ import {
   syncProductPriceFrom,
   createCoverProduct,
 } from '~/lib/shopifyProducts.server';
+import {OPTION_PRESETS, badgeTagFor} from '~/lib/combinedListingsShared';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Listados combinados — Panel interno'}];
@@ -86,7 +87,7 @@ export async function action({request, context}: Route.ActionArgs) {
     // add-item), momento en el que se rellenan solos.
     if (coverTitle) {
       try {
-        const cover = await createCoverProduct(context.env, coverTitle, coverVendor);
+        const cover = await createCoverProduct(context.env, coverTitle, coverVendor, badgeTagFor(optionName));
         group.cover = {productId: cover.productId, handle: cover.handle, title: coverTitle};
       } catch (error) {
         return data<ActionResult>(
@@ -329,7 +330,11 @@ export default function AdminCombinados({loaderData}: Route.ComponentProps) {
           <div>
             <label>
               Nombre de la opción (lo ve el cliente)
-              <input type="text" name="optionName" placeholder="Ej. Longitud" defaultValue="Longitud" required />
+              <select name="optionName" defaultValue="Longitud" required>
+                {OPTION_PRESETS.map((preset) => (
+                  <option key={preset.value} value={preset.value}>{preset.value}</option>
+                ))}
+              </select>
             </label>
           </div>
           <div>

@@ -301,7 +301,7 @@ export async function syncProductPriceFrom(env: Env, targetProductId: string, so
  * products.$handle.tsx) y sin fotos ni precio propios todavía — se
  * rellenan solos (ver syncProductImagesFrom/syncProductPriceFrom) en
  * cuanto se añade el primer producto real al grupo. */
-export async function createCoverProduct(env: Env, title: string, vendor: string): Promise<{productId: string; handle: string}> {
+export async function createCoverProduct(env: Env, title: string, vendor: string, badgeTag: string): Promise<{productId: string; handle: string}> {
   const created = await adminQuery<{
     productCreate: {
       product: {id: string; handle: string; variants: {nodes: Array<{id: string}>}} | null;
@@ -315,7 +315,7 @@ export async function createCoverProduct(env: Env, title: string, vendor: string
         userErrors { field message }
       }
     }`,
-    {input: {title, vendor, status: 'ACTIVE', tags: [COVER_PRODUCT_TAG]}},
+    {input: {title, vendor, status: 'ACTIVE', tags: [COVER_PRODUCT_TAG, badgeTag]}},
   );
   const userErrors = created.productCreate.userErrors;
   if (userErrors.length > 0 || !created.productCreate.product) {
