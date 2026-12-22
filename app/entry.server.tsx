@@ -39,6 +39,12 @@ export default async function handleRequest(
       // compilarlo. Es más estrecho que 'unsafe-eval': solo permite
       // WebAssembly.instantiate, no eval()/new Function() de JS normal.
       "'wasm-unsafe-eval'",
+      // Los descodificadores de geometría (Draco) y texturas comprimidas
+      // (Basis Universal/KTX2) que trae <model-viewer> por defecto están
+      // alojados en gstatic.com, no en nuestro propio dominio — sin esto
+      // fallan en silencio y el modelo sale sin texturas (blanco/sin
+      // color, en vez del negro real del producto).
+      'https://www.gstatic.com',
     ],
     frameSrc: [
       "'self'",
@@ -60,6 +66,9 @@ export default async function handleRequest(
       // myshopify.com distinto al de esa variable (jubitw-ax.myshopify.com,
       // el de origen antes de renombrar la tienda).
       'https://*.myshopify.com',
+      // Mismo motivo que en scriptSrc: los descodificadores Draco/KTX2 de
+      // <model-viewer> se descargan (vía fetch) desde gstatic.com.
+      'https://www.gstatic.com',
       'https://www.tiktok.com',
       'https://www.instagram.com',
       'https://www.googletagmanager.com',
