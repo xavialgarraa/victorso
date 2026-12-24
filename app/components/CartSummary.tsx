@@ -97,10 +97,14 @@ function CartCheckoutActions({
           {t('viewFullCart')}
         </Link>
       )}
+      {/* checkoutUrl (el checkout real de Shopify) solo se usa para saber
+          que el carrito tiene con qué pagar — a petición de Víctor
+          (2026-12-24), mientras la tienda no esté lista para cobrar de
+          verdad, el botón no lleva ahí: lleva a /pago-en-construccion. */}
       {checkoutUrl && (
-        <a href={checkoutUrl} target="_self" className="btn btn--primary btn--block">
+        <Link to="/pago-en-construccion" className="btn btn--primary btn--block">
           {t('checkoutBtn')} →
-        </a>
+        </Link>
       )}
     </div>
   );

@@ -2658,58 +2658,6 @@ summary.hero-admin__add-tile:hover { border-color: var(--red); color: var(--red)
   background: #f6f5f3; border-color: var(--red);
 }
 
-.construction-banner {
-  position: fixed;
-  top: 50%;
-  left: 0;
-  right: 0;
-  transform: translateY(-50%) rotate(-3deg);
-  z-index: 9999;
-  pointer-events: none;
-  text-align: center;
-  padding: 10px 0;
-  background: #f5a623;
-  color: #1a1a1a;
-  font-family: var(--font-heading, inherit);
-  font-weight: 700;
-  font-size: clamp(1rem, 4vw, 1.8rem);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
-  overflow: hidden;
-}
-.construction-banner__text { position: relative; z-index: 1; }
-.construction-banner__worker {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 1.3em;
-  line-height: 1;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3));
-  animation-name: construction-walk, construction-bob;
-  animation-timing-function: linear, ease-in-out;
-  animation-iteration-count: infinite, infinite;
-}
-.construction-banner__worker--1 { animation-duration: 11s, .45s; animation-delay: 0s, 0s; }
-.construction-banner__worker--2 { animation-duration: 14s, .5s; animation-delay: -5s, -.1s; }
-.construction-banner__worker--3 { animation-duration: 12s, .4s; animation-delay: -9s, -.2s; }
-.construction-banner__worker--flip { animation-name: construction-walk-reverse, construction-bob; }
-@keyframes construction-walk {
-  from { left: -8%; }
-  to { left: 108%; }
-}
-@keyframes construction-walk-reverse {
-  from { left: 108%; transform: translateY(-50%) scaleX(-1); }
-  to { left: -8%; transform: translateY(-50%) scaleX(-1); }
-}
-@keyframes construction-bob {
-  0%, 100% { margin-top: 0; }
-  50% { margin-top: -3px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .construction-banner__worker { display: none; }
-}
-
 .opina-page {
   min-height: 100vh; display: flex; align-items: center; justify-content: center;
   background: var(--bg); padding: 24px;
@@ -2745,6 +2693,15 @@ summary.hero-admin__add-tile:hover { border-color: var(--red); color: var(--red)
 .error-page__card h1 { font-size: 1.4rem; margin: 0; }
 .error-page__card p { color: var(--text-muted); font-size: .95rem; line-height: 1.6; margin: 0 0 8px; }
 .error-page__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* Variante de .error-page para /pago-en-construccion (ver esa ruta) —
+   mismo patrón de tarjeta, con un icono y los contactos directos de
+   siempre por si alguien quiere comprar mientras tanto a mano. */
+.construction-page__icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-alt); color: var(--red); }
+.construction-page__icon .icon { width: 22px; height: 22px; }
+.construction-page__contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); width: 100%; }
+.construction-page__contact a { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: .88rem; font-weight: 600; text-decoration: none; }
+.construction-page__contact a:hover { color: var(--red); }
+.construction-page__contact .icon { width: 16px; height: 16px; }
 
 /* ---------- Puntuación de Google / testimonios ---------- */
 .rating-badge {

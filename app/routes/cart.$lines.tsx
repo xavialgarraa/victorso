@@ -57,12 +57,12 @@ export async function loader({request, context, params}: Route.LoaderArgs) {
   // Update cart id in cookie
   const headers = cart.setCartId(cartResult.id);
 
-  // redirect to checkout
-  if (cartResult.checkoutUrl) {
-    return redirect(cartResult.checkoutUrl, {headers});
-  } else {
-    throw new Error('No checkout URL found');
-  }
+  // Este atajo creaba el carrito y mandaba derecho al checkout real de
+  // Shopify, saltándose por completo el botón "Finalizar compra" del
+  // carrito (ver el mismo aviso en CartSummary.tsx) — con el carrito ya
+  // creado y guardado en la cookie, se manda al mismo sitio que ese
+  // botón en vez de dejar pagar de verdad.
+  return redirect('/pago-en-construccion', {headers});
 }
 
 export default function Component() {

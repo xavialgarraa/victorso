@@ -37,7 +37,6 @@ export function PageLayout({
   return (
     <I18nProvider>
       <Aside.Provider>
-        <ConstructionBanner />
         <ScrollReveal />
         <HeaderOffset />
         <CartAside cart={cart} />
@@ -60,24 +59,6 @@ export function PageLayout({
         <BottomNav />
       </Aside.Provider>
     </I18nProvider>
-  );
-}
-
-// Aviso temporal a petición de Victor: la web todavía no se ha anunciado
-// oficialmente, así que se marca claramente como "en construcción" para
-// evitar confusión mientras convive con la tienda anterior. Quitar este
-// componente (y su import en PageLayout) cuando se lance oficialmente.
-// Se oculta en local (npm run dev) para no estorbar mientras probamos,
-// pero sigue en el código para que salga en cada despliegue real.
-function ConstructionBanner() {
-  if (import.meta.env.DEV) return null;
-  return (
-    <div className="construction-banner" role="status">
-      <span className="construction-banner__text">Página en construcción</span>
-      <span className="construction-banner__worker construction-banner__worker--1" aria-hidden="true">👷</span>
-      <span className="construction-banner__worker construction-banner__worker--2" aria-hidden="true">👷‍♀️</span>
-      <span className="construction-banner__worker construction-banner__worker--3 construction-banner__worker--flip" aria-hidden="true">👷</span>
-    </div>
   );
 }
 
